@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>
+        body{
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .blend-div {
+            width: 100vw;
+            height: 100vh;
+            background-color: rgb(77, 170, 207);
+        }
+
+        .blend-img{
+            width: 100vw;
+            height: 100vh;
+            mix-blend-mode: lighten;
+            background-image: url("https://raw.githubusercontent.com/Timelordregeneration10/kilala-img-bed/main/microsoft%20edge.jpg");
+            background-size: 160%;
+            background-position: 20%;
+        }
+
+        .png-img{
+            position: absolute;
+            bottom: 0;
+            left: -2%;
+            height: 85vh;
+            object-fit: cover;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="blend-div">
+        <div class="blend-img"></div>
+    </div>
+    <img class="png-img" src="https://github.com/Timelordregeneration10/kilala-img-bed/blob/main/edgeRemPNG.webp?raw=true" alt="edgeRemPNG">
+    <!-- towards https://github.com/Timelordregeneration10/kilala-img-bed/blob/main/design-GPT-mix-blend-mode-edgeRem.png -->
+</body>
+</html>
