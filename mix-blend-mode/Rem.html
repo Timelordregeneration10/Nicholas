@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        body{
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .blend-div {
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(138, 198, 255, 0.8);
+            position: relative;
+            z-index: 0;
+        }
+
+        .blend-img{
+            width: 100vw;
+            height: 100vh;
+            mix-blend-mode: lighten;
+            background-image: url("https://raw.githubusercontent.com/Timelordregeneration10/kilala-img-bed/main/microsoft%20edge.jpg");
+            background-size: 170%;
+            background-position: 10%;
+        }
+
+        /* 左上角对角线渐变遮罩：对角线为白色，两侧为浅蓝 */
+        .corner-gradient-mask {
+            width: 50%;
+            height: 50%;
+            pointer-events: none;
+            z-index: 1;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: radial-gradient(
+                circle at 50% 50%,
+                rgba(176, 224, 255, 0) 0%,
+                rgba(255, 255, 255, 0.8) 1%,
+                rgba(176, 224, 255, 0) 50%,
+                rgba(176, 224, 255, 0) 100%
+            );
+        }
+
+        /* 右下角亮光遮罩：与左上角呼应，光源从右下角向外扩散 */
+        .corner-gradient-mask--bottom-right {
+            top: auto;
+            left: auto;
+            bottom: 0;
+            right: 0;
+            background: radial-gradient(
+                circle at 85% 85%,
+                rgba(255, 255, 255, 0.75) 0%,
+                rgba(255, 255, 255, 0.45) 8%,
+                rgba(176, 224, 255, 0.25) 35%,
+                rgba(176, 224, 255, 0) 65%,
+                rgba(176, 224, 255, 0) 100%
+            );
+        }
+
+        /* 背景水印层：位于背景图之上、角色图之下 */
+        .watermark-rem {
+            position: absolute;
+            top: 8%;
+            left: 2%;
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: clamp(120px, 22vw, 280px);
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            color: #91bef02d;
+            line-height: 1;
+            pointer-events: none;
+            z-index: 1;
+            user-select: none;
+        }
+
+        .png-img{
+            position: absolute;
+            bottom: 0;
+            left: 8%;
+            height: 85vh;
+            object-fit: cover;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* 前景文字层：位于角色图之上 */
+        .text-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            pointer-events: none;
+            color: #ffffff;
+        }
+
+        /* 左上角系列标题 */
+        .header-info {
+            position: absolute;
+            top: 4%;
+            left: 4%;
+            color: #91bef0;
+        }
+
+        .header-title {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: clamp(14px, 1.4vw, 20px);
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            line-height: 1.4;
+        }
+
+        .header-subtitle {
+            font-family: 'Inter', Helvetica, sans-serif;
+            font-size: clamp(10px, 0.9vw, 13px);
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            line-height: 1.5;
+            opacity: 0.9;
+        }
+
+        .header-line {
+            width: clamp(40px, 5vw, 64px);
+            height: 1px;
+            margin-top: 10px;
+            background-color: #91bef0;
+        }
+
+        /* 右上角竖排日文 */
+        .japanese-name {
+            position: absolute;
+            top: 6%;
+            right: 5%;
+            display: flex;
+            flex-direction: row-reverse;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .name-main {
+            writing-mode: vertical-rl;
+            font-family: 'Inter', 'Hiragino Sans', 'Yu Gothic', sans-serif;
+            font-size: clamp(36px, 5vw, 64px);
+            font-weight: 500;
+            letter-spacing: 0.2em;
+            line-height: 1;
+        }
+
+        .name-sub {
+            writing-mode: vertical-rl;
+            font-family: 'Inter', 'Hiragino Sans', 'Yu Gothic', sans-serif;
+            font-size: clamp(15px, 1.5vw, 19px);
+            font-weight: 300;
+            letter-spacing: 0.25em;
+            line-height: 1.6;
+            opacity: 0.85;
+            margin-top: 8px;
+        }
+
+        /* 左下主文案区 */
+        .content-block {
+            position: absolute;
+            left: 4%;
+            bottom: 8%;
+            max-width: 42%;
+            color: #91bef0;
+        }
+
+        .tagline {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: clamp(32px, 4.5vw, 56px);
+            font-style: italic;
+            font-weight: 500;
+            text-shadow: 0 0 10px #91bdf0;
+            letter-spacing: 0.02em;
+            line-height: 1.1;
+            color: #ffffff;
+        }
+
+        .tagline-line {
+            width: clamp(80px, 12vw, 140px);
+            height: 1px;
+            margin-top: 12px;
+            margin-bottom: 20px;
+            background-color: #91bef0;
+        }
+
+        .description {
+            font-family: 'Inter', Helvetica, sans-serif;
+            font-size: clamp(9px, 0.85vw, 12px);
+            font-weight: 600;
+            letter-spacing: 0.18em;
+            line-height: 2;
+            text-transform: uppercase;
+            opacity: 0.88;
+        }
+
+        .description p {
+            margin: 0;
+        }
+
+        .character-info {
+            margin-top: clamp(24px, 4vh, 48px);
+        }
+
+        .character-label {
+            font-family: 'Inter', Helvetica, sans-serif;
+            font-size: clamp(8px, 0.75vw, 11px);
+            font-weight: 400;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            opacity: 0.75;
+        }
+
+        .character-number {
+            font-family: 'Inter', Helvetica, sans-serif;
+            font-size: clamp(14px, 1.4vw, 20px);
+            font-weight: 400;
+            letter-spacing: 0.08em;
+            margin-top: 6px;
+        }
+
+        .character-dots {
+            display: flex;
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .character-dots span {
+            display: block;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.7);
+        }
+
+        /* 右上角背景色控制：层级最高，确保可交互 */
+        .color-control {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 4;
+            /* display: flex; */
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            background-color: rgba(0, 0, 0, 0.25);
+            backdrop-filter: blur(4px);
+            pointer-events: auto;
+        }
+
+        .color-control__row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .color-control__label {
+            font-family: 'Inter', Helvetica, sans-serif;
+            font-size: 11px;
+            font-weight: 400;
+            letter-spacing: 0.08em;
+            color: #ffffff;
+            text-transform: uppercase;
+            user-select: none;
+            min-width: 52px;
+        }
+
+        .color-control__input {
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            border-radius: 4px;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        .color-control__input::-webkit-color-swatch-wrapper {
+            padding: 2px;
+        }
+
+        .color-control__input::-webkit-color-swatch {
+            border: none;
+            border-radius: 2px;
+        }
+
+        .color-control__slider {
+            flex: 1;
+            width: 100px;
+            height: 4px;
+            margin: 0;
+            cursor: pointer;
+            accent-color: #ffffff;
+        }
+
+        .color-control__value {
+            font-family: 'Inter', Helvetica, sans-serif;
+            font-size: 11px;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.85);
+            min-width: 36px;
+            text-align: right;
+            user-select: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="color-control">
+        <div class="color-control__row">
+            <label class="color-control__label" for="blend-bg-color">Color</label>
+            <input
+                id="blend-bg-color"
+                class="color-control__input"
+                type="color"
+                value="#8ac6ff"
+                aria-label="背景色选择器"
+            >
+        </div>
+        <div class="color-control__row">
+            <label class="color-control__label" for="blend-bg-opacity">Alpha</label>
+            <input
+                id="blend-bg-opacity"
+                class="color-control__slider"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="80"
+                aria-label="背景透明度滑块"
+            >
+            <span id="blend-bg-opacity-value" class="color-control__value">80%</span>
+        </div>
+    </div>
+    <div class="blend-div" id="blend-div">
+        <div class="blend-img"></div>
+        <!-- 左上角对角线渐变遮罩 -->
+        <div class="corner-gradient-mask" aria-hidden="true"></div>
+        <!-- 右下角亮光遮罩 -->
+        <div class="corner-gradient-mask corner-gradient-mask--bottom-right" aria-hidden="true"></div>
+        <!-- 背景水印：层级在角色图之下 -->
+        <div class="watermark-rem" aria-hidden="true">REM</div>
+    </div>
+    <img class="png-img" src="https://github.com/Timelordregeneration10/kilala-img-bed/blob/main/edgeRemPNG.webp?raw=true" alt="edgeRemPNG">
+    <!-- 前景文字：层级在角色图之上 -->
+    <div class="text-overlay">
+        <!-- 左上角系列信息 -->
+        <div class="header-info">
+            <div class="header-title">Re:ZERO</div>
+            <div class="header-subtitle">- Starting Life in</div>
+            <div class="header-subtitle">Another World</div>
+            <div class="header-line"></div>
+        </div>
+
+        <!-- 右上角竖排日文 -->
+        <div class="japanese-name">
+            <span class="name-main">レム</span>
+            <span class="name-sub">鬼がかった可愛さ</span>
+        </div>
+
+        <!-- 左下主文案 -->
+        <div class="content-block">
+            <div class="tagline">Only for You.</div>
+            <div class="tagline-line"></div>
+            <div class="description">
+                <p>BLUE-HAIRED DEMON MAID</p>
+                <p>RE:ZERO - STARTING LIFE</p>
+                <p>IN ANOTHER WORLD</p>
+            </div>
+            <div class="character-info">
+                <div class="character-label">CHARACTER</div>
+                <div class="character-number">No.02</div>
+                <div class="character-dots">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        /** 默认背景色，与 .blend-div 初始值对应 */
+        const DEFAULT_BLEND_BG_COLOR = '#8ac6ff';
+        /** 默认透明度百分比（0-100），对应 rgba alpha 0.80 */
+        const DEFAULT_BLEND_BG_OPACITY = 80;
+        /** 透明度滑块最大值 */
+        const OPACITY_SLIDER_MAX = 100;
+        /** 十六进制颜色分量长度 */
+        const HEX_COLOR_COMPONENT_LENGTH = 2;
+        /** 十六进制基数 */
+        const HEX_RADIX = 16;
+
+        const blendDivEl = document.getElementById('blend-div');
+        const colorInputEl = document.getElementById('blend-bg-color');
+        const opacityInputEl = document.getElementById('blend-bg-opacity');
+        const opacityValueEl = document.getElementById('blend-bg-opacity-value');
+
+        /** 当前选中的背景色与透明度状态 */
+        const blendBgState = {
+            hexColor: DEFAULT_BLEND_BG_COLOR,
+            opacityPercent: DEFAULT_BLEND_BG_OPACITY,
+        };
+
+        /**
+         * 将十六进制颜色转换为 RGB 分量
+         * @param {string} hexColor - 十六进制颜色值，如 #8ac6ff
+         * @returns {{ r: number, g: number, b: number } | null} RGB 分量
+         */
+        function hexToRgb(hexColor) {
+            const normalizedHex = hexColor.replace('#', '');
+            if (normalizedHex.length !== HEX_COLOR_COMPONENT_LENGTH * 3) {
+                return null;
+            }
+
+            const r = parseInt(normalizedHex.slice(0, HEX_COLOR_COMPONENT_LENGTH), HEX_RADIX);
+            const g = parseInt(normalizedHex.slice(HEX_COLOR_COMPONENT_LENGTH, HEX_COLOR_COMPONENT_LENGTH * 2), HEX_RADIX);
+            const b = parseInt(normalizedHex.slice(HEX_COLOR_COMPONENT_LENGTH * 2), HEX_RADIX);
+
+            if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+                return null;
+            }
+
+            return { r, g, b };
+        }
+
+        /**
+         * 将透明度百分比转换为 0-1 的 alpha 值
+         * @param {number} opacityPercent - 透明度百分比（0-100）
+         * @returns {number} alpha 值
+         */
+        function opacityPercentToAlpha(opacityPercent) {
+            return Math.min(Math.max(opacityPercent, 0), OPACITY_SLIDER_MAX) / OPACITY_SLIDER_MAX;
+        }
+
+        /**
+         * 更新透明度显示文案
+         * @param {number} opacityPercent - 透明度百分比
+         */
+        function updateOpacityDisplay(opacityPercent) {
+            if (!opacityValueEl) {
+                return;
+            }
+            opacityValueEl.textContent = `${opacityPercent}%`;
+        }
+
+        /**
+         * 根据当前颜色与透明度更新 blend-div 背景色
+         */
+        function applyBlendBackground() {
+            if (!blendDivEl) {
+                return;
+            }
+
+            const rgb = hexToRgb(blendBgState.hexColor);
+            if (!rgb) {
+                return;
+            }
+
+            const alpha = opacityPercentToAlpha(blendBgState.opacityPercent);
+            blendDivEl.style.backgroundColor = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+            updateOpacityDisplay(blendBgState.opacityPercent);
+        }
+
+        if (colorInputEl) {
+            colorInputEl.value = DEFAULT_BLEND_BG_COLOR;
+            colorInputEl.addEventListener('input', function handleColorInput(event) {
+                const target = event.target;
+                if (!(target instanceof HTMLInputElement)) {
+                    return;
+                }
+                blendBgState.hexColor = target.value;
+                applyBlendBackground();
+            });
+        }
+
+        if (opacityInputEl) {
+            opacityInputEl.value = String(DEFAULT_BLEND_BG_OPACITY);
+            opacityInputEl.addEventListener('input', function handleOpacityInput(event) {
+                const target = event.target;
+                if (!(target instanceof HTMLInputElement)) {
+                    return;
+                }
+                blendBgState.opacityPercent = Number(target.value);
+                applyBlendBackground();
+            });
+        }
+
+        applyBlendBackground();
+    </script>
+</body>
+</html>
