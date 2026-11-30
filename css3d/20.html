@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>双层正二十面体</title>
+    <style>
+        body {
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: center;
+            background: #161b24;
+        }
+
+        .container {
+            --edge: min(132px, 28vmin);
+            width: var(--edge);
+            height: var(--edge);
+            perspective: 1000px;
+        }
+
+        .solid {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transform: rotateX(18deg) rotateY(-28deg);
+            animation: turn 10s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes turn {
+            to {
+                transform: rotateX(18deg) rotateY(332deg);
+            }
+        }
+
+        .face {
+            --size: var(--edge);
+            --height: calc(var(--size) * 0.8660254037844386);
+            --distance: calc(var(--edge) * var(--inradius));
+            --scale: 1;
+            position: absolute;
+            top: calc(50% - var(--height) * 2 / 3);
+            left: calc(50% - var(--size) / 2);
+            width: var(--size);
+            height: var(--height);
+            object-fit: cover;
+            clip-path: polygon(50% 0, 100% 100%, 0 100%);
+            transform-origin: 50% calc(var(--height) * 2 / 3);
+            transform: var(--orientation) translateZ(var(--distance)) scale(var(--scale));
+            backface-visibility: hidden;
+        }
+
+        .inner {
+            --size: calc(var(--edge) * 0.54);
+            --distance: calc(var(--size) * var(--inradius));
+        }
+
+        .outer {
+            opacity: 0.3;
+            transition: transform 800ms ease, opacity 800ms ease;
+        }
+
+        .container:hover .outer {
+            --distance: calc(var(--edge) * (var(--inradius) + 0.7));
+            --scale: 1.12;
+            opacity: 0.92;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .solid {
+                animation: none;
+            }
+
+            .outer {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container" role="img" aria-label="双层正二十面体，悬浮时外层三角面向外展开">
+        <div class="solid" aria-hidden="true"></div>
+    </div>
+
+    <script type="module">
+        const ringSize = 5;
+        const ringHeight = 1 / Math.sqrt(5);
+        const ringRadius = 2 * ringHeight;
+        const angleStep = 2 * Math.PI / ringSize;
+        const photoCount = 6;
+        const solid = document.querySelector('.solid');
+
+        function createRing(height, angleOffset) {
+            return Array.from({ length: ringSize }, (_, index) => {
+                const angle = index * angleStep + angleOffset;
+                return [ringRadius * Math.cos(angle), height, ringRadius * Math.sin(angle)];
+            });
+        }
+
+        function subtract(a, b) {
+            return a.map((value, axis) => value - b[axis]);
+        }
+
+        function normalize(vector) {
+            const length = Math.hypot(...vector);
+            return vector.map(value => value / length);
+        }
+
+        function cross([ax, ay, az], [bx, by, bz]) {
+            return [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
+        }
+
+        const topPole = [0, -1, 0];
+        const bottomPole = [0, 1, 0];
+        // 两圈各有五个顶点，相互错开半个角度步长。
+        const upper = createRing(-ringHeight, 0);
+        const lower = createRing(ringHeight, angleStep / 2);
+        const faces = upper.flatMap((vertex, index) => {
+            const next = (index + 1) % ringSize;
+            return [
+                [topPole, vertex, upper[next]],
+                [lower[index], vertex, upper[next]],
+                [upper[next], lower[index], lower[next]],
+                [bottomPole, lower[index], lower[next]]
+            ];
+        });
+
+        faces.forEach(([tip, left, right], index) => {
+            const center = tip.map((value, axis) => (value + left[axis] + right[axis]) / 3);
+            // 面心方向就是外法线。局部 Y 轴从顶点指向面心，与 CSS 的向下方向一致。
+            const normal = normalize(center);
+            const down = normalize(subtract(center, tip));
+            const across = cross(down, normal);
+            const matrix = [...across, 0, ...down, 0, ...normal, 0, 0, 0, 0, 1];
+            const inradius = Math.hypot(...center) / Math.hypot(...subtract(left, right));
+
+            for (const layer of ['inner', 'outer']) {
+                const face = document.createElement('img');
+                face.className = 'face ' + layer;
+                face.src = 'img/' + (index % photoCount + 1) + '.jpg';
+                face.alt = '';
+                face.draggable = false;
+                face.style.setProperty('--orientation', 'matrix3d(' + matrix.join(', ') + ')');
+                face.style.setProperty('--inradius', inradius);
+                solid.appendChild(face);
+            }
+        });
+    </script>
+</body>
+
+</html>
