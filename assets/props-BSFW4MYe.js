@@ -1,4 +1,4 @@
-import"./three-renderer-CrFyxZVX.js";import{$ as p}from"./index-C8CfLXNv.js";import{e as f,cD as m,an as s,ak as v,D as h,av as u,bs as x}from"./three-core-9dNCq3Xj.js";const y=`varying vec3 face, point, eye;
+import"./three-renderer-CrFyxZVX.js";import{a3 as p}from"./index-DEy_VAfc.js";import{e as f,cD as m,an as s,ak as v,D as h,av as u,bs as x}from"./three-core-9dNCq3Xj.js";const y=`varying vec3 face, point, eye;
 uniform float uTime, uLight;
 uniform vec3 uTint;
 
