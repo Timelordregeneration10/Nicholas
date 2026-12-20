@@ -1,0 +1,15 @@
+@import './styles/base.css';
+@import './styles/chrome.css';
+@import './styles/markers.css';
+@import './styles/panels.css';
+@import './styles/library.css';
+@import './styles/detail.css';
+@import './styles/responsive.css';
+
+#universe > :not(#sky, #loader, [hidden]) {
+  opacity: var(--ui, 0);
+}
+
+#library, #detail, #suggestions, #filters {
+  overscroll-behavior: contain;
+}

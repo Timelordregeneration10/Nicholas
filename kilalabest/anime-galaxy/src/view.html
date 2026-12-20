@@ -1,0 +1,176 @@
+<main id="universe" aria-label="番剧星系">
+  <canvas id="sky" tabindex="0" aria-label="番剧星图，拖动旋转，按住 Shift 滚轮缩放，点击星星查看详情"></canvas>
+  <div class="vignette"></div>
+  <div id="markers" aria-label="星图标注"></div>
+  <div id="connections" hidden>
+    <svg id="paths" aria-hidden="true"></svg>
+    <div id="destinations"></div>
+  </div>
+  <div id="target" hidden></div>
+
+  <header class="masthead">
+    <div class="identity">
+      <button class="brand" id="home" aria-label="AniGalaxy，返回星系全景">
+        <img src="__MARK__" alt="" width="42" height="42" />
+        <span>AniGalaxy</span>
+      </button>
+      <span class="rule"></span>
+      <a id="profile" target="_blank" rel="noopener noreferrer">
+        <span id="avatar"></span>
+        <span id="username"></span>
+        <i data-icon="ArrowUpRight"></i>
+      </a>
+    </div>
+    <div class="tools">
+      <div class="search-wrap">
+        <button id="search-mobile" class="icon-btn" aria-label="搜索番剧">
+          <i data-icon="Search"></i>
+        </button>
+        <div id="finder">
+          <div class="search-box glass">
+            <i data-icon="Search"></i>
+            <input id="search" type="search" aria-label="搜索番剧" placeholder="搜索番剧…" autocomplete="off"
+              role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="results" />
+            <kbd>/</kbd>
+            <button class="icon-btn" id="clear-search" type="button" aria-label="清空并关闭搜索">
+              <i data-icon="X"></i>
+            </button>
+          </div>
+          <div id="suggestions" class="panel" hidden>
+            <div class="search-caption">
+              <span id="search-label">高分推荐</span><span id="search-total"></span>
+            </div>
+            <div id="results" role="listbox" aria-label="搜索结果"></div>
+            <button id="see-results"><span>在番剧库中查看</span><i data-icon="ArrowRight"></i></button>
+          </div>
+        </div>
+      </div>
+      <button id="filter" class="tinted-btn glass" aria-label="筛选番剧" aria-expanded="false" aria-controls="filters">
+        <i data-icon="SlidersHorizontal"></i><span>筛选</span><b hidden></b>
+      </button>
+      <span class="rule"></span>
+      <button id="sound" class="icon-btn" aria-pressed="false" aria-label="开启星空音效" title="开启星空音效">
+        <i data-icon="AudioLines"></i>
+      </button>
+      <button id="fullscreen" class="icon-btn" aria-label="全屏" title="全屏 · H 隐藏界面">
+        <i data-icon="Maximize"></i>
+      </button>
+    </div>
+  </header>
+
+  <section id="overview" aria-label="星系概览">
+    <div class="metrics">
+      <div><strong id="total"></strong><span id="total-label">番剧总数</span></div>
+      <button id="only-high" aria-pressed="false">
+        <strong id="high"></strong><span>高分 <small id="cutoff"></small></span>
+      </button>
+      <div><strong id="mean"></strong><span>平均评分</span></div>
+    </div>
+    <button id="clear-filters" class="filter-tag" hidden>
+      <span></span><i data-icon="X"></i>
+    </button>
+  </section>
+
+  <section id="library" aria-labelledby="library-title" hidden>
+    <div class="shelf-head">
+      <h1 id="library-title">番剧库<span id="library-total"></span></h1>
+      <button id="clear-query" class="filter-tag" hidden><span></span><i data-icon="X"></i></button>
+      <button id="shelf-reset" class="filter-tag" hidden>清除筛选<i data-icon="X"></i></button>
+      <label class="sort">
+        <i data-icon="ArrowDownWideNarrow"></i>
+        <select id="order" aria-label="番剧排序">
+          <option value="score">评分优先</option>
+          <option value="new">最新播出</option>
+          <option value="early">最早播出</option>
+          <option value="name">名称排序</option>
+        </select>
+        <i data-icon="ChevronDown"></i>
+      </label>
+    </div>
+    <div id="grid"></div>
+    <button class="tinted-btn glass" id="more">加载更多</button>
+  </section>
+
+  <footer id="controls">
+    <div id="legend">
+      <button class="legend-title" id="help" aria-label="星图图例与操作指南" aria-haspopup="dialog">
+        星图图例<i data-icon="CircleHelp"></i>
+      </button>
+      <div id="topics" aria-label="按星色筛选"></div>
+    </div>
+    <nav class="dock glass" aria-label="浏览方式">
+      <button id="map-mode" aria-pressed="true"><i data-icon="Orbit"></i>星系</button>
+      <button id="grid-mode" aria-pressed="false"><i data-icon="LayoutGrid"></i>番剧库</button>
+      <span class="rule"></span>
+      <button id="random"><i data-icon="Shuffle"></i>随机探索</button>
+    </nav>
+    <div class="view-tools" aria-label="视角控制">
+      <button id="rotation" class="icon-btn glass" aria-label="暂停旋转" title="暂停旋转">
+        <i data-icon="Pause"></i>
+      </button>
+      <button id="labels" class="icon-btn glass" aria-label="隐藏标注" title="隐藏标注" aria-pressed="true">
+        <i data-icon="Tags"></i>
+      </button>
+      <div class="zoom glass">
+        <button id="out" class="icon-btn" aria-label="缩小" title="缩小"><i data-icon="Minus"></i></button>
+        <button id="scale" title="恢复 100% 缩放">100%</button>
+        <button id="in" class="icon-btn" aria-label="放大" title="放大"><i data-icon="Plus"></i></button>
+      </div>
+      <button id="reset" class="icon-btn glass" aria-label="重置视角" title="重置视角">
+        <i data-icon="Scan"></i>
+      </button>
+    </div>
+  </footer>
+
+  <aside id="filters" class="panel" aria-labelledby="filter-title" hidden>
+    <div class="panel-heading">
+      <h2 id="filter-title">筛选番剧</h2>
+      <button id="close-filter" class="icon-btn" aria-label="关闭筛选"><i data-icon="X"></i></button>
+    </div>
+    <fieldset><legend>我的评分</legend><div class="choices" id="ratings"></div></fieldset>
+    <fieldset><legend>观看状态</legend><div class="choices" id="statuses"></div></fieldset>
+    <fieldset><legend>星色题材</legend><div class="choices" id="categories"></div></fieldset>
+    <div class="filter-selects">
+      <label>播出年份<select id="year"></select></label>
+      <label>放送形式<select id="format"></select></label>
+    </div>
+    <label class="repeat"><input id="repeat" type="checkbox" />只看重看过的番剧</label>
+    <div class="filter-actions">
+      <button id="reset-filter">重置</button>
+      <button id="apply-filter" class="primary"></button>
+    </div>
+  </aside>
+
+  <div id="no-results" class="panel" hidden>
+    <i data-icon="Telescope"></i>
+    <h2>没有匹配的番剧</h2>
+    <button id="show-all" class="primary">查看全部</button>
+  </div>
+  <div id="scrim" hidden></div>
+  <aside id="detail" class="panel" role="dialog" aria-labelledby="detail-title" hidden>
+    <div class="detail-controls">
+      <span><i data-icon="Orbit"></i>番剧档案</span>
+      <button id="previous" class="icon-btn" aria-label="上一部"><i data-icon="ChevronLeft"></i></button>
+      <button id="next" class="icon-btn" aria-label="下一部"><i data-icon="ChevronRight"></i></button>
+      <button id="close-detail" class="icon-btn" aria-label="关闭详情"><i data-icon="X"></i></button>
+    </div>
+    <div id="detail-content"></div>
+  </aside>
+  <dialog id="guide" class="panel">
+    <div class="panel-heading">
+      <h2>星图图例</h2>
+      <button id="close-guide" class="icon-btn" aria-label="关闭图例"><i data-icon="X"></i></button>
+    </div>
+    <p id="guide-owner"></p>
+    <div id="how-stars-work"></div>
+    <div id="how-to-move"></div>
+    <a id="source" target="_blank" rel="noopener noreferrer">
+      <span></span><i data-icon="ArrowUpRight"></i>
+    </a>
+  </dialog>
+  <button id="restore-ui" class="icon-btn glass" aria-label="恢复界面" hidden>
+    <i data-icon="Eye"></i>
+  </button>
+  <div id="notice" role="status" hidden></div>
+  <div id="loader"><img src="__MARK__" alt="" />正在点亮星系</div>
+</main>

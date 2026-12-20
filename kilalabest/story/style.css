@@ -1,0 +1,172 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  overflow: hidden;
+  isolation: isolate;
+  font: 400 16px/normal sans-serif;
+  font-variation-settings: normal;
+}
+
+.layer[inert] {
+  pointer-events: none;
+}
+
+#works[data-reading] + #keystone {
+  display: none;
+}
+
+/* Drop the native fling when a shot takes over. One-finger gestures
+   still steer playback, including an immediate change of direction. */
+html.touch-playback {
+  overflow: hidden;
+  touch-action: pinch-zoom;
+}
+
+#story {
+  isolation: isolate;
+}
+
+#trailer .caption {
+  display: none;
+}
+
+#club-copy {
+  width: min(39rem, 28vw);
+  height: auto;
+  font-size: clamp(12px, 1.95rem, 21px);
+  line-height: 1.38;
+}
+
+#directory {
+  overflow: auto;
+}
+
+.menu-row nav {
+  font-size: min(4.5rem, 6.4dvh, 6.2vw);
+  letter-spacing: -.055em;
+}
+
+.menu-row nav > button {
+  position: relative;
+  margin-bottom: .16em;
+  text-align: left;
+}
+
+.menu-row button[aria-current]::before {
+  content: '';
+  position: absolute;
+  right: calc(100% + .14em);
+  top: .22em;
+  width: .48em;
+  height: .5em;
+  background: #ffe081;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
+
+.journey-menu:not([hidden]) {
+  position: fixed;
+  left: 50%;
+  top: env(safe-area-inset-top, 0);
+  width: 56px;
+  height: 38px;
+  transform: translateX(-50%);
+  color: white;
+  mix-blend-mode: difference;
+  opacity: .75;
+  border-radius: 0 0 12px 12px;
+}
+
+.journey-menu svg {
+  width: 24px;
+}
+
+.journey-menu:hover {
+  opacity: 1;
+}
+
+#waiting {
+  position: fixed;
+  bottom: 5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 17px;
+  border-radius: 30px;
+  color: white;
+  font: 12px Plex, monospace;
+  background: #10152cc9;
+  white-space: nowrap;
+}
+
+@media (orientation: portrait) {
+  #club-copy {
+    width: 17.6rem;
+    font-size: 1.05rem;
+    line-height: 1.25;
+  }
+
+  #character .caption {
+    left: 1rem;
+    font-size: .72rem;
+  }
+
+  .menu-row nav {
+    font-size: min(4.25rem, 6.25dvh, 8.1vw);
+  }
+}
+
+.site-name {
+  position: absolute;
+  left: calc(var(--side) + 2.4rem);
+  z-index: 1;
+  font: 700 clamp(13px, 1.7rem, 20px)/1.2 Whyte, sans-serif;
+  letter-spacing: .16em;
+}
+
+#skip:not([hidden]) {
+  inset: auto 3rem 3rem auto;
+  transform: none;
+  border-radius: .4rem;
+  font-size: max(11px, 1.2rem);
+}
+
+#character .caption {
+  font-size: clamp(10px, 1.08rem, 13px);
+}
+
+@media (orientation: portrait) {
+  .site-name {
+    position: relative;
+    left: auto;
+    padding-left: 1.5rem;
+  }
+
+  #character .caption {
+    font-size: min(.86rem, 2.3vw);
+  }
+
+  #skip:not([hidden]) {
+    bottom: max(1.5rem, env(safe-area-inset-bottom));
+    right: 1.5rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 580px), (min-aspect-ratio: 2/1) {
+  #club-copy {
+    width: 30vw;
+    font-size: min(1.48vw, 2.85dvh);
+  }
+
+  .clubroom {
+    max-height: 19dvh;
+  }
+
+  #character .caption {
+    font-size: min(1.05vw, 2.25dvh);
+  }
+}
+
+html.reading {
+  overflow: hidden;
+}

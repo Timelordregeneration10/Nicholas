@@ -1,0 +1,74 @@
+# 雷绮罗姆 · Nicholas Burkhardt
+
+绮罗罗在坠落途中接到一只星瓶，在花园着陆，回头带你走入星落之庭。穿过蔷薇拱门，跟随蝴蝶与三位女神相遇。雷姆留下的宝石沉入湖中，沿着锚链和六件作品抵达湖底。石盘开启后，番剧星系出现在小骑士眼中。地图最后一站是《鸣潮》，光芒褪去，手绘册翻开。
+
+[浏览全程画面](docs/journey.jpg)
+
+## 本地运行
+
+项目使用 Vite、TypeScript 和 Three.js，在 Node.js 22 下验证。进入本目录后运行以下命令。
+
+```sh
+npm ci
+npm run dev
+```
+
+- 用滚轮或触摸滑动推进、倒放。方向键和空格逐段前进，Shift + 空格后退，Home 和 End 直达两端。点击顶部菜单可跳到任一章。
+- 滚到自动播放区间的起点即向前播放，从后面往上滚到终点即倒放。同向滚动可加速，反向滚动可随时改向，松手后沿最后一次输入的方向播到本段边界。
+- 每段播完都会停下，方便探索或阅读。打开目录或切换标签页会暂停，跳章会结束当前播放。
+- 声音默认关闭。点击声音按钮或按 M 后，声音跟随所在章节切换。
+- 水下作品卡可展开，按 Esc 或滚动返回。到湖底后，左右移动鼠标、横向轻扫或点击“拂去泥沙”就能露出石盘。点击宝石或继续下滚可将它嵌入石盘。
+- 星系支持搜索、筛选、拖动、双指缩放。鼠标用 Shift + 滚轮缩放，点击星星可查看番剧。在星空上向上滚回宝石，向下滚到骑士正面。滚动或点击“滚动查看地图”展开游戏地图，地图也支持横向滑动。
+- 点击画册书页可查看原图，左右键切换，Esc 关闭。点击 Contact Me 可打开本机邮件应用。
+- 开启系统的“减少动态效果”时，五段镜头均由手动滚动控制。无法启用 WebGL 2 时，部分场景使用 Canvas 2D 和预渲染分镜。
+
+| 自动播放起点 | 终点 | 正常速度下的时长 |
+| --- | --- | --- |
+| 坠落卡片铺满屏幕 | 绮罗罗在花庭站稳 | 约 17 秒 |
+| 宝石嵌入湖底石盘 | 可自由探索的番剧星系 | 约 3 秒 |
+| 离开星系 | 骑士正脸与地图提示 | 约 4 秒 |
+| 地图滑到《鸣潮》 | 画册完整展开 | 约 8 秒 |
+| 最后一页开始合拢 | Contact Me 完整显现 | 约 6 秒 |
+
+## 构建和验证
+
+```sh
+npm run verify
+npm run preview
+```
+
+`verify` 依次执行单元测试、TypeScript 严格检查、生产构建和浏览器测试。浏览器测试用 Playwright Core 调用本机 Chrome，也可以设置 `CHROME_PATH` 指向兼容的 Chromium 可执行文件。只需构建时可用 `npm run build`。
+
+把整个 `dist/` 目录放到 HTTP 静态服务器即可。资源使用相对路径，支持部署到子目录。作品和番剧详情使用哈希链接，例如 `#/work/bloom` 和 `#anime/21355`。
+
+## 编辑入口
+
+| 内容 | 位置 |
+| --- | --- |
+| 名称、个人介绍、目录 | `index.html` |
+| 滚动位置、镜头重叠和章节导航 | `story/timeline.ts`、`story/main.ts` |
+| 自动播放区间、时长和手势 | `story/autoplay.ts`、`story/gestures.ts` |
+| 坠落、接瓶和回望 | `kilala-fall/src/scene/vessel.ts`、`kilala-fall/src/choreography.ts`、`kilala-fall/src/arrival.ts` |
+| 花庭、拱门和湖面 | `gardenGoddess/src/story.ts`、`gardenGoddess/src/arch.ts`、`lakeGoddess/src/shaders/` |
+| 宝石轨迹及水下石盘 | `story/key-path.ts`、`story/keystone.ts`、`showreel/src/lake/` |
+| 船锚、锁链和水下镜头 | `showreel/src/scene/anchor.ts`、`showreel/src/scene/camera.ts` |
+| 六件作品的图文 | `showreel/src/works.ts` |
+| 番剧数据、封面和头像地址 | `anime-galaxy/src/data/catalog.json`、`anime-galaxy/src/data/media.ts` |
+| 游戏地图顺序和封面 | `game-hollowWurthering/src/games.ts`、`game-hollowWurthering/src/art/` |
+| 画册顺序和原画 | `drawing/src/prints.ts`、`public/content.jpg`、`public/maze/1.jpg` 至 `6.jpg` |
+| 联系邮箱 | `drawing/src/view.html` |
+
+番剧数据为 NicholasBurkhardt 的 2026-12-19 本地快照，共 1,086 条，含不同观看状态。番剧封面和头像按需从 AniList CDN 加载，离线或图片失效时仍可搜索番剧、查看文字详情。
+
+六张游戏封面从指定图床下载后随站点提供，来源文件名为 `kilalabest-assets-game-<名称>.webp`。对应名称依次为 `hollowknight`、`endinglilies`、`terreria`、`astlibra`、`skull`、`no11`。[图床目录](https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/)
+
+## 道具建模
+
+星瓶、宝石和船锚模型已随项目提供。日常开发无需运行 Blender。修改造型后，可在项目根目录用以下命令分别生成 `story/art/` 中的两个模型和 `showreel/src/art/anchor.glb`。命令在 macOS 的 Blender 5.3.1 中验证过。
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P "$PWD/tools/model_relics.py"
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P "$PWD/tools/model_anchor.py"
+```
+
+玻璃、高光和宝石切面由 `story/shaders/` 中的着色器绘制。第一人称手部与瓶身位于 `lakeGoddess/public/scene/flask.png`，无 WebGL 的横竖屏分镜位于 `public/stills/`。

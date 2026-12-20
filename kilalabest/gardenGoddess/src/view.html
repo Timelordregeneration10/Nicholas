@@ -1,0 +1,43 @@
+<main id="journey">
+  <div id="stage">
+    <canvas
+      role="img"
+      aria-label="第一视角漫游。向下滚动穿过花园，遇见花、风、星与湖之女神。向上滚动可回望。"
+    ></canvas>
+    <div id="shade" aria-hidden="true"></div>
+    <header id="opening">
+      <svg
+        class="flourish" viewBox="0 0 320 72" fill="none"
+        stroke="currentColor" stroke-linecap="round" aria-hidden="true"
+      >
+        <defs>
+          <g id="vine">
+            <path d="M158 53C125 60 117 22 72 40Q53 48 48 42M153 54Q125 54 109 28M121 43Q105 34 91 46Q84 52 75 48"/>
+            <path d="M131 50C115 48 110 60 101 52M111 30Q110 22 102 19Q102 27 111 30Z
+              M76 38Q63 38 61 33Q70 32 76 38ZM112 40Q104 29 99 30Q103 38 112 40Z"/>
+            <path fill="currentColor" d="M135 50Q124 45 120 30Q130 35 135 50Z
+              M107 36Q90 38 85 29Q98 29 107 36ZM98 42Q95 52 85 54Q88 46 98 42ZM39 40l4 3-4 3-4-3Z"/>
+            <path d="M30 43H2M143 36A18 18 0 0 0 160 49"/>
+            <circle cx="53" cy="36" r="1.35" fill="currentColor"/>
+            <circle cx="116" cy="56" r="1.1" fill="currentColor"/>
+          </g>
+        </defs>
+        <use href="#vine"/>
+        <use href="#vine" transform="translate(320) scale(-1 1)"/>
+        <path d="M160 9Q153 20 142 25Q149 41 160 46Q171 41 178 25Q167 20 160 9Z"/>
+        <path d="M151 16A16 16 0 1 0 169 16A14 14 0 1 1 151 16Z" fill="currentColor"/>
+        <path fill="currentColor" d="M160 5Q161 25 174 27Q161 29 160 44Q159 29 146 27Q159 25 160 5Z
+          M160 52l3.5 5-3.5 8-3.5-8Z"/>
+      </svg>
+      <h1>星落之庭</h1>
+      <div class="subtitle" lang="en">Garden of Falling Stars</div>
+    </header>
+    <section id="greeting" aria-live="polite" aria-atomic="true">
+      <div id="latin" lang="en"></div>
+      <h2></h2>
+      <div class="rule"></div>
+      <p></p>
+    </section>
+    <button id="sound" type="button" aria-pressed="false" aria-label="开启声音">♫</button>
+  </div>
+</main>

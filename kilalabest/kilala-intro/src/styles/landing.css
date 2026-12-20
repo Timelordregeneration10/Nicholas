@@ -1,0 +1,214 @@
+@font-face {
+  font-family: Whyte;
+  src: url('../art/whyte-plus.woff2') format('woff2');
+  font-weight: 125 950;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Plex;
+  src: url('../art/mono.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Plex;
+  src: url('../art/mono-text.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  --inset: 20px;
+  --bar: 51px;
+  --side: 67px;
+  --radius: 10px;
+  --gutter: 4rem;
+  --line: rgb(0 0 0 / 10%);
+  --mono: Plex, monospace;
+  --page: 100dvh;
+  font-size: clamp(6.4px, 0.625vw, 12px);
+  background: white;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font: 400 1.5rem/1.3 Whyte, sans-serif;
+  font-variation-settings: 'opsz' 0;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, a {
+  display: block;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:focus-visible, a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+[hidden], .mobile, ::-webkit-scrollbar {
+  display: none;
+}
+
+.loading, html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.runway {
+  height: calc(var(--page) * 2.2);
+  pointer-events: none;
+}
+
+#story, #loader {
+  position: fixed;
+  inset: 0;
+  height: var(--page);
+  overflow: hidden;
+  user-select: none;
+}
+
+#scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#landing, #project {
+  position: absolute;
+  inset: calc(var(--bar) + var(--inset)) var(--inset) var(--inset) calc(var(--side) + var(--inset));
+}
+
+#landing {
+  color: white;
+  pointer-events: none;
+}
+
+.description {
+  font-size: 1.5rem;
+  line-height: 1.48;
+  letter-spacing: 0.012em;
+}
+
+#brand-copy {
+  position: absolute;
+  top: 3.5rem;
+  left: 3.5rem;
+  width: 28rem;
+  text-shadow: 0 1px 5px #1708249c;
+}
+
+#statement {
+  position: absolute;
+  left: 6rem;
+  bottom: 3.5rem;
+  font-size: 11.05vw;
+  font-weight: 700;
+  font-variation-settings: 'wght' 700, 'opsz' 0.5;
+  line-height: 0.84;
+  text-transform: uppercase;
+  letter-spacing: -0.066em;
+  word-spacing: 0.082em;
+}
+
+.word {
+  position: absolute;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.word small {
+  position: absolute;
+  right: 100%;
+  top: -0.2rem;
+  font: 400 1.1rem/0.9rem var(--mono);
+  letter-spacing: 0;
+  text-shadow: 0 1px 4px #170824a6;
+}
+
+.meat {
+  left: 30.4vw;
+  bottom: 17.4vw;
+}
+
+.meow {
+  left: 36.2vw;
+  bottom: 8.7vw;
+}
+
+.more {
+  left: 0;
+  bottom: 0;
+}
+
+.kern {
+  margin-left: .055em;
+}
+
+.period {
+  display: inline-block;
+  font-size: .87em;
+  letter-spacing: 0;
+  line-height: 0;
+  margin-left: -.038em;
+}
+
+#scroll {
+  position: absolute;
+  bottom: 3.5rem;
+  right: 6.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-transform: uppercase;
+  font: 1rem/1.1 var(--mono);
+  letter-spacing: -0.02em;
+  pointer-events: auto;
+}
+
+#scroll::after {
+  content: '';
+  position: absolute;
+  inset: -2rem;
+}
+
+#scroll svg, .burger svg {
+  width: 1.4rem;
+  stroke: currentColor;
+  fill: none;
+}
+
+#scroll path {
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.5 0.3;
+}
+
+#scroll:hover svg {
+  animation: nudge 0.8s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  50% { transform: translateY(0.4rem); }
+}

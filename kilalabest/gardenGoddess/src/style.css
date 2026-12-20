@@ -1,0 +1,241 @@
+.page {
+  color-scheme: dark;
+  --gold: #ffe3a7;
+  --cream: #fff7df;
+  --edge: clamp(23px, 3.4vw, 70px);
+  --top: max(env(safe-area-inset-top), clamp(23px, 4.3vh, 60px));
+  --serif: Garden, 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+  background: #090c23;
+  color: var(--cream);
+  font-family: var(--serif);
+  overscroll-behavior: none;
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+body, h1, h2, p {
+  margin: 0;
+}
+
+#journey {
+  height: 100%;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+canvas, #shade, #loading {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#shade {
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 32% 28% at 0 0, #07091c8f, transparent),
+    radial-gradient(ellipse 32% 30% at 100% 0, #0b0b218c, transparent),
+    linear-gradient(to top, #0909246b, transparent 15%);
+}
+
+button {
+  background: none;
+  color: inherit;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible {
+  outline: 1px solid var(--cream);
+  outline-offset: 5px;
+}
+
+button svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#opening, #greeting {
+  position: absolute;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 2px 12px #1a0c30ac);
+}
+
+#opening {
+  --size: min(6.1vw, 8.45vh);
+  top: 47.5%;
+  left: 50%;
+  font-size: var(--size);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+}
+
+.flourish {
+  width: 2.8em;
+  color: var(--gold);
+  filter: drop-shadow(0 0 5px #ffd56375);
+  margin-bottom: .17em;
+}
+
+h1, h2 {
+  padding: .02em 0 .14em .125em;
+  letter-spacing: .125em;
+  font-size: inherit;
+  font-weight: normal;
+  line-height: 1.22;
+  color: var(--cream);
+  background: linear-gradient(172deg, #fffdf7 21%, #fff3cb 58%, #ffd18b 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 4px #38163391);
+}
+
+.subtitle, #latin {
+  color: var(--gold);
+  font-family: Cinzel, Georgia, serif;
+  letter-spacing: .315em;
+  text-indent: .315em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 5px #1c122f;
+}
+
+.subtitle {
+  font-size: .188em;
+  line-height: 1.7;
+  margin-top: .05em;
+}
+
+#greeting {
+  opacity: 0;
+  left: 24%;
+  top: 48%;
+  font-size: min(4vw, 7vh);
+}
+
+#greeting[data-place="1"], #greeting[data-place="3"] {
+  left: 76%;
+}
+
+#greeting[data-place="3"] {
+  top: 54%;
+}
+
+#latin {
+  font-size: max(12px, .29em);
+  margin: 0 auto .96em;
+}
+
+.rule {
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  width: 3.8em;
+  height: 1px;
+  margin: .26em auto .4em;
+  display: grid;
+  place-content: center;
+}
+
+.rule::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--gold);
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px #ffc464;
+}
+
+#greeting p {
+  font-size: clamp(15px, 1.34vw, 25px);
+  line-height: 1.5;
+  letter-spacing: .13em;
+  padding-left: .13em;
+  text-shadow: 0 1px 5px #100b27, 0 0 14px #200b36eb;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  #opening {
+    --size: min(11.2vw, 6.6vh);
+  }
+
+  .flourish {
+    width: 2.45em;
+    margin-bottom: .1em;
+  }
+
+  #greeting, #greeting[data-place] {
+    left: 50%;
+    top: 79%;
+    font-size: min(8.3vw, 5.3vh);
+  }
+
+  #greeting[data-place="3"] {
+    top: max(94px, 15.5%);
+    font-size: min(6vw, 3.6vh);
+  }
+
+  #greeting p {
+    font-size: clamp(13px, 3.65vw, 20px);
+    letter-spacing: .1em;
+  }
+
+  #latin {
+    font-size: max(10px, .28em);
+    margin-bottom: .56em;
+  }
+}
+
+@media (max-aspect-ratio: 1/1) and (max-height: 720px) {
+  #greeting[data-place="3"] #latin {
+    display: none;
+  }
+  #greeting[data-place="3"] {
+    top: max(84px, 15.5%);
+  }
+}
+
+
+#sound {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  width: 42px;
+  height: 42px;
+  color: var(--cream);
+  font: 22px Georgia, serif;
+  text-shadow: 0 1px 6px #190c33;
+}
+
+#sound[aria-pressed="false"]::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 20px;
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
