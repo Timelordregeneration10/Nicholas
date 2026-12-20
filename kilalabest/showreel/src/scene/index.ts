@@ -1,12 +1,12 @@
 import {
-  Camera, LinearFilter, Vector2, WebGLRenderer, WebGLRenderTarget,
+  Camera, LinearFilter, Vector2, WebGLRenderer, WebGLRenderTarget, type Texture,
 } from 'three'
-import { prewarm, task } from '../../../story/prewarm'
+import { prewarm, task, waitForGPU } from '../../../story/prewarm'
 import { clamp } from '../math'
 import { createLake, floorVisible } from '../lake'
 import type { SandBed } from '../lake/sand'
-import { cardOpacity, type Frame, type Plate } from '../motion'
-import type { Pointer, Sample } from '../pointer'
+import { cardOpacity, cardPose, Journey, type Frame, type Plate } from '../motion'
+import { Pointer, type Sample } from '../pointer'
 import { loadAssets, loadFloor } from './assets'
 import { createDeck } from './deck'
 import { createSea } from './sea'
@@ -15,22 +15,25 @@ import light from './light.glsl?raw'
 import composite from './composite.glsl?raw'
 
 export interface World {
+  preload(report: (fraction: number) => void): Promise<void>
   ready(position: number, last: number): boolean
   resize(): void
   draw(frame: Frame, plates: Plate[], pointer: Pointer, samples: Sample[]): void
 }
 
-export async function createWorld(canvas: HTMLCanvasElement, bed: SandBed, entry: number): Promise<World> {
+export async function createWorld(
+  canvas: HTMLCanvasElement, bed: SandBed, entry: number, report?: (fraction: number) => void,
+): Promise<World> {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, antialias: false, powerPreference: 'high-performance' })
   if (!gl) {
     throw new Error('WebGL 2 不可用')
   }
-  const assets = await loadAssets(entry)
+  const assets = await loadAssets(entry, report)
   const renderer = new WebGLRenderer({ canvas, context: gl, alpha: true, premultipliedAlpha: false })
-  const cardsReady = task(assets.remaining().then(textures => {
-    prewarm(renderer, textures)
-    return true
-  }))
+  // Spread each batch over several frames. The entrance loader can await
+  // the same uploads without restarting them on ordinary chapter jumps.
+  const upload = (textures: Texture[]) => prewarm(renderer, textures)
+  const remaining = assets.remaining().then(upload)
   const camera = new Camera()
   const view = new Vector2()
   const sea = createSea(assets)
@@ -40,12 +43,17 @@ export async function createWorld(canvas: HTMLCanvasElement, bed: SandBed, entry
   // Neither the silt nor its masonry is in view on the first cards.
   // Fetch and build them while the gallery is already interactive.
   let lake: ReturnType<typeof createLake> | undefined
-  const floorReady = task(loadFloor().then(maps => {
-    lake = createLake({ ...assets, ...maps }, bed)
+  const floor = loadFloor().then(async maps => {
+    const bottom = createLake({ ...assets, ...maps }, bed)
+    renderer.setRenderTarget(back)
+    const programs = renderer.compileAsync(bottom.floor, sea.camera, sea.scene)
+    renderer.setRenderTarget(null)
+    await Promise.all([programs, upload([maps.sediment, maps.relic])])
+    lake = bottom
     sea.scene.add(lake.floor)
-    prewarm(renderer, [maps.sediment, maps.relic])
     return true
-  }))
+  })
+  const floorReady = task(floor)
   const quarter = new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter })
   const blur = quarter.clone()
   const uniforms = {
@@ -124,14 +132,20 @@ export async function createWorld(canvas: HTMLCanvasElement, bed: SandBed, entry
     uniforms.speed.value = reduced ? 0 : clamp((journey.position - previous) / (dt * 3), -1, 1)
     previous = journey.position
 
+    renderLayers(frame, plates, pointer, samples, view)
+    renderer.setRenderTarget(null)
+    renderer.render(resolve, camera)
+  }
+
+  function renderLayers(frame: Frame, plates: Plate[], pointer: Pointer, samples: Sample[], size: Vector2) {
     // A single depth buffer contains the water, anchor, ruins, sand and
     // fragments. Only the glass portfolio needs the separate refraction pass.
-    const pose = sea.update(frame, pointer.tip, pointer.presence, pointer.speed, view.y)
-    lake?.update(renderer, frame, pointer, view, pose.floorY)
+    const pose = sea.update(frame, pointer.tip, pointer.presence, pointer.speed, size.y)
+    lake?.update(renderer, frame, pointer, size, pose.floorY)
     renderer.setRenderTarget(back)
     renderer.render(sea.scene, sea.camera)
-    if (journey.sink < 0.96) {
-      deck.update(frame, plates, samples, view)
+    if (frame.journey.sink < 0.96) {
+      deck.update(frame, plates, samples, size)
       renderer.setRenderTarget(front)
       renderer.render(deck.scene, camera)
       source.value = front.texture
@@ -142,27 +156,60 @@ export async function createWorld(canvas: HTMLCanvasElement, bed: SandBed, entry
     renderer.render(extract, camera)
     renderer.setRenderTarget(blur)
     renderer.render(scatter, camera)
-    renderer.setRenderTarget(null)
-    renderer.render(resolve, camera)
   }
 
   // Issue the program links during the lead-in, using the same output
   // color spaces as the underwater passes and the final canvas.
   renderer.setRenderTarget(back)
-  renderer.compile(sea.scene, sea.camera)
-  renderer.compile(deck.scene, camera)
-  renderer.compile(extract, camera)
-  renderer.compile(scatter, camera)
+  const programs = [
+    renderer.compileAsync(sea.scene, sea.camera),
+    renderer.compileAsync(deck.scene, camera),
+    renderer.compileAsync(extract, camera),
+    renderer.compileAsync(scatter, camera),
+  ]
   renderer.setRenderTarget(null)
-  renderer.compile(resolve, camera)
-  resize()
-  prewarm(renderer, [
-    assets.skyline, assets.grit, assets.metal, assets.normal,
-    ...assets.first, assets.rock,
+  const first = Promise.all([
+    ...programs, renderer.compileAsync(resolve, camera),
+    upload([assets.skyline, assets.grit, assets.metal, assets.normal, ...assets.first, assets.rock]),
   ])
+  const cardsReady = task(Promise.all([first, remaining]))
+
+  // At the last card the deck and lake bed share the frame, before any stars
+  // appear. The main targets stay at 1x1 until the first live resize,
+  // and the real journey stays at its anchor.
+  function rehearse() {
+    const journey = new Journey(assets.covers.length)
+    journey.seek(journey.last, true)
+    const pointer = new Pointer()
+    const size = new Vector2(1, 1)
+    const frame: Frame = {
+      width: innerWidth, height: innerHeight, dt: 1 / 60, time: 0, reduced: true, pointer: pointer.camera, journey,
+    }
+    const plates = assets.covers.map((_, i) => cardPose(frame, i, { x: 0, y: 0, strength: 0 }))
+    try {
+      renderLayers(frame, plates, pointer, [], size)
+    } finally {
+      renderer.setRenderTarget(null)
+    }
+  }
+
   return {
     draw,
     resize,
+    async preload(report) {
+      report(.5)
+      await first
+      report(.6)
+      await remaining
+      report(.75)
+      await floor
+      report(.9)
+      if (!view.x) {
+        rehearse()
+      }
+      await waitForGPU(renderer)
+      report(1)
+    },
     ready(position, last) {
       const center = clamp(position, 0, last)
       const missing = assets.covers.some((map, i) => !map.image && cardOpacity(Math.abs(i - center)) > 0)

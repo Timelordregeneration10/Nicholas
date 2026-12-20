@@ -24,8 +24,7 @@ export function loadArtwork(report: (value: number) => void) {
     return map
   }
 
-  // The black opening uses only these two plates. Fetch the character in
-  // parallel and let the first strokes play while it is still arriving.
+  // Fetch the two printing plates and both parts of the portrait together.
   const plates = Promise.all([texture(inkUrl, .23), texture(logoUrl, .01)])
   const prop = loadModel(propUrl).then(({ scene }) => {
     completed += .12

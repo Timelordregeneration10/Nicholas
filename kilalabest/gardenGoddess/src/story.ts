@@ -159,6 +159,7 @@ export function compose(motion: Motion, aspect: number) {
 export type Frame = ReturnType<typeof compose>
 
 export interface Stage {
+  preload?(report: (fraction: number) => void): Promise<void>
   ready(progress: number): boolean
   dispose?(): void
   resize(): void

@@ -1,5 +1,5 @@
 import { CanvasTexture } from 'three'
-import { task } from '../../story/prewarm'
+import { decodeImage, task } from '../../story/prewarm'
 
 // The title page faces the opening illustration. Each maze pair shares a spread.
 export const paintings = [
@@ -141,12 +141,6 @@ export async function loadPrints(
   upload: (texture: CanvasTexture) => Promise<void>,
   disposed: () => boolean,
 ) {
-  async function load(url: string) {
-    const image = new Image()
-    image.src = url
-    await image.decode()
-    return image
-  }
   function full(image: HTMLImageElement, page: number) {
     return print(ctx => {
       const scale = Math.min((width - 130) / image.width, (height - 202) / image.height)
@@ -158,7 +152,7 @@ export async function loadPrints(
   }
   // The opening scan only needs the pixels sampled by the 2x leaf.
   // The viewer still requests the original JPEG when a page is opened.
-  const [opening] = await Promise.all([load(urls.opening), document.fonts.load('32px Cinzel')])
+  const [opening] = await Promise.all([decodeImage(urls.opening), document.fonts.load('32px Cinzel')])
   const title = print(ctx => bookplate(ctx, false))
   const faces = Array.from({ length: paintings.length + 1 }, () => ({ value: title }))
   const jacket = { value: title }
@@ -166,14 +160,14 @@ export async function loadPrints(
   faces[1].value = full(opening, 1)
   await upload(faces[1].value)
 
-  // Give each pair the full connection before fetching the next one.
+  // Decode and upload one pair at a time, even after a complete prefetch.
   // A turn needs the two faces it reveals, not the last pages of the book.
   const spreadSize = 2
   async function spread(offset: number) {
     if (disposed()) {
       return false
     }
-    const images = await Promise.all(urls.maze.slice(offset, offset + spreadSize).map(load))
+    const images = await Promise.all(urls.maze.slice(offset, offset + spreadSize).map(decodeImage))
     for (const [index, image] of images.entries()) {
       if (disposed()) {
         return false
@@ -191,7 +185,7 @@ export async function loadPrints(
     spreads.push(task(previous))
   }
   async function binding() {
-    const cover = await load(urls.cover)
+    const cover = await decodeImage(urls.cover)
     if (disposed()) {
       return false
     }

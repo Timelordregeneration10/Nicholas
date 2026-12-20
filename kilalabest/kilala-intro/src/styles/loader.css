@@ -27,6 +27,21 @@
   transform: scaleX(0);
 }
 
+/* Keep the boot screen moving while the first script is still in flight. */
+@media (prefers-reduced-motion: no-preference) {
+  .meter[aria-valuenow="0"]::before {
+    content: '';
+    position: absolute;
+    inset: 0 87.5% 0 0;
+    background: #212121;
+    animation: scan 1.25s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes scan {
+  to { transform: translateX(700%); }
+}
+
 .readout {
   position: absolute;
   top: 1rem;

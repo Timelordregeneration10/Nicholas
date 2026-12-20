@@ -49,7 +49,8 @@ export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed, entry: 
   links.forEach((link, i) => {
     link.style.backgroundImage = `url("${works[i].cover}")`
   })
-  const floor = task(Promise.all([sand, carving, tuff, wide, tall].map(load)))
+  const floorImages = Promise.all([sand, carving, tuff, wide, tall].map(load))
+  const floor = task(floorImages)
   function courses() {
     const { cells, diameter } = masonry(innerWidth / innerHeight)
     return { diameter, cells: cells.map(cell => ({ cell, path: outline(cell) })) }
@@ -68,7 +69,6 @@ export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed, entry: 
     version = -1
     grid = courses()
   }
-  resize()
 
   function cover(image: HTMLImageElement | HTMLCanvasElement) {
     if (!image.width) {
@@ -224,6 +224,13 @@ export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed, entry: 
 
   return {
     resize,
+    async preload(report) {
+      report(.5)
+      await Promise.all(works.filter(work => !visible.includes(work)).map(work => load(work.cover)))
+      report(.75)
+      await floorImages
+      report(1)
+    },
     ready(position, last) {
       return position <= last || !!floor()
     },

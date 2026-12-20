@@ -23,6 +23,13 @@ test('cached bytes and small samples cannot mask a slow connection', () => {
   assert.equal(slowLink([]), false)
 })
 
+test('a warm portrait keeps the compact paintings until a new measurement', () => {
+  const cache = { ...transfer(0, 5, 1_000_000), transferSize: 0 }
+  const hint = { downlink: 10 }
+  assert.equal(slowLink([cache], hint, true), true)
+  assert.equal(slowLink([cache, transfer(10, 310, 300_000)], hint, true), false)
+})
+
 test('the compact flower cloud samples complete records throughout the column', () => {
   const points = Uint8Array.from({ length: 130 }, (_, i) => i)
   assert.deepEqual(thinCloud(points), Uint8Array.from([

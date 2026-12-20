@@ -2,6 +2,7 @@ import { WebGLRenderer } from 'three'
 import type { Art } from './assets'
 import { coverView, makeAtlas, portalVisible } from './atlas'
 import { makeCrossroads } from './crossroads'
+import { prepareScene } from './graphics'
 import { makeResonance } from './resonance'
 import type { Story } from './story'
 
@@ -35,6 +36,8 @@ export async function makeDisplay(canvas: HTMLCanvasElement, art: Art): Promise<
   }
 
   async function prepare() {
+    await nextFrame()
+    await prepareScene(renderer, crossroads.scene, crossroads.camera)
     await nextFrame()
     await atlas.prepare(renderer)
     await nextFrame()

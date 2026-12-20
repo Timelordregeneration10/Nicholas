@@ -16,6 +16,7 @@ const urls = import.meta.glob<string>(
 
 export type GardenName = typeof garden[number]
 type Name = GardenName | typeof lake[number]
+const shared: Name[] = ['eden', 'roses', 'marble', 'arcade', 'wisteria', 'sylph']
 
 export async function readImage(image: HTMLImageElement, address: string, signal: AbortSignal) {
   const cancel = () => image.removeAttribute('src')
@@ -29,8 +30,9 @@ export async function readImage(image: HTMLImageElement, address: string, signal
   }
 }
 
-export async function readTexture(address: string, signal: AbortSignal) {
-  if (typeof createImageBitmap !== 'function') {
+export async function readTexture(address: string, signal: AbortSignal, name: Name) {
+  // Use the same image cache as the descent for the six shared paintings.
+  if (shared.includes(name) || typeof createImageBitmap !== 'function') {
     return readImage(new Image(), address, signal)
   }
   const response = await fetch(address, { signal })
@@ -55,7 +57,7 @@ export async function readTexture(address: string, signal: AbortSignal) {
 
 export function loadArt<T>(
   initial: number, create: () => T,
-  read: (target: T, url: string, signal: AbortSignal) => Promise<unknown>,
+  read: (target: T, url: string, signal: AbortSignal, name: Name) => Promise<unknown>,
   omit: Name[] = [],
 ) {
   const controller = new AbortController()
@@ -77,7 +79,7 @@ export function loadArt<T>(
     if (!address) {
       throw new Error(`Missing painting: ${path}`)
     }
-    await read(pictures[name], address, signal)
+    await read(pictures[name], address, signal, name)
   }
 
   // A jump can start a later group immediately, even if the preceding
@@ -96,9 +98,21 @@ export function loadArt<T>(
   const shore = batch(['skyline', 'guardian', 'mantle', 'plume', 'wing', 'blooms', 'butterfly'])
   const night = batch(['nocturne', 'iris', 'asteria'], shore.start)
   const clouds = batch(['flora', 'aether', 'jasmine', 'aura'], night.start)
-  const entrance = batch([
-    'flask', 'butterfly', 'eden', 'roses', 'marble', 'arcade', 'wisteria', 'sylph',
-  ], clouds.start)
+  const entrance = batch(['flask', 'butterfly', ...shared], clouds.start)
+
+  async function preload(report: (fraction: number) => void) {
+    for (const group of [entrance, clouds, night, shore, flask]) {
+      group.start()
+    }
+    const images = Object.values(requests)
+    let completed = 0
+    await Promise.all(images.map(async image => {
+      await image
+      if (!signal.aborted) {
+        report(++completed / images.length)
+      }
+    }))
+  }
 
   function ready(progress: number) {
     const required = progress < waterStart ? [entrance] : [shore]
@@ -127,5 +141,5 @@ export function loadArt<T>(
     return complete
   }
   ready(initial)
-  return { ...art, ready, dispose: () => controller.abort() }
+  return { ...art, ready, preload, dispose: () => controller.abort() }
 }

@@ -10,7 +10,6 @@ import { FilterPanel, renderSummary } from './ui/filters'
 import { Sound } from './ui/sound'
 
 hydrateIcons()
-get('avatar').append(poster(user.avatar, '', true))
 get('username').textContent = user.name
 get<HTMLAnchorElement>('profile').href = 'https://anilist.co/user/' + user.name + '/animelist'
 renderSummary(library)
@@ -325,6 +324,10 @@ export async function start(): Promise<Player> {
     }
   }
   return {
+    ready() {
+      galaxy.syncSize()
+      return true
+    },
     draw({ ui }) {
       body.style.setProperty('--ui', String(ui))
       if (ui < .05) {
@@ -333,6 +336,10 @@ export async function start(): Promise<Player> {
         freeze()
       } else if (!active) {
         active = true
+        const avatar = get('avatar')
+        if (!avatar.firstElementChild) {
+          avatar.append(poster(user.avatar, '', true))
+        }
         syncMode()
       }
     },

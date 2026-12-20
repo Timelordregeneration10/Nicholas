@@ -4,12 +4,12 @@ import {
 } from 'three'
 import type { Painting } from '@lake/art'
 import { makeWaves, quad } from '@lake/materials'
-import { nextFrame, prewarm } from '../../story/prewarm'
+import { nextFrame, prewarm, waitForGPU } from '../../story/prewarm'
 import bloomShader from '@lake/shaders/bloom.frag.glsl?raw'
-import { loadArt, readTexture, type GardenName } from './art'
+import { loadArt, readImage, readTexture, type GardenName } from './art'
 import { createLake } from './lake'
 import { createGarden } from './garden'
-import { portraitLimit, smooth, waterStart, type Frame, type Stage } from './story'
+import { chapters, compose, portraitLimit, release, smooth, waterStart, type Frame, type Stage } from './story'
 import finishShader from './shaders/finish.frag.glsl?raw'
 
 const maxPixels = 3_520_000
@@ -27,23 +27,24 @@ function closeBitmap(image: Painting | null) {
 export async function createWorld(canvas: HTMLCanvasElement, progress: number): Promise<Stage> {
   const renderer = new WebGLRenderer({ canvas, powerPreference: 'high-performance', alpha: false })
   renderer.autoClear = false
-  const uploads: Texture[] = []
-  let stop: (() => void) | undefined
-  function upload() {
-    stop = uploads.length ? prewarm(renderer, uploads.splice(0), upload) : undefined
-  }
-  const art = loadArt(progress, () => new Texture(), async (texture, url, signal) => {
-    const image = await readTexture(url, signal)
+  let preloading = false
+  let disposed = false
+  let uploads = Promise.resolve(true)
+  const art = loadArt(progress, () => new Texture(), async (texture, url, signal, name) => {
+    // The opening keeps this scene hidden for a long time. Let the browser
+    // discard decoded pixels after upload instead of retaining every bitmap.
+    const image = preloading
+      ? await readImage(new Image(), url, signal)
+      : await readTexture(url, signal, name)
     if (signal.aborted) {
       closeBitmap(image)
       return
     }
     texture.image = image
     texture.needsUpdate = true
-    uploads.push(texture)
-    if (!stop) {
-      upload()
-    }
+    // Decode in parallel, but upload at most one painting per frame.
+    uploads = uploads.then(() => prewarm(renderer, [texture], () => signal.aborted))
+    return uploads
   })
   art.garden.marble.wrapT = MirroredRepeatWrapping
   const color = new WebGLRenderTarget(1, 1)
@@ -82,7 +83,11 @@ export async function createWorld(canvas: HTMLCanvasElement, progress: number): 
     const density = Math.min(2, Math.max(devicePixelRatio, 1.33))
     const scale = Math.min(density, Math.sqrt(pixelBudget / (width * height)))
     renderer.setClearColor(0, 0)
-    renderer.setSize(Math.round(width * scale), Math.round(height * scale), false)
+    const w = Math.round(width * scale)
+    const h = Math.round(height * scale)
+    if (canvas.width !== w || canvas.height !== h) {
+      renderer.setSize(w, h, false)
+    }
     renderer.getDrawingBufferSize(view)
     color.setSize(view.x, view.y)
     lake.resize(width / height, pixelBudget < restingPixels)
@@ -116,11 +121,13 @@ export async function createWorld(canvas: HTMLCanvasElement, progress: number): 
     }
   }
 
-  function render(s: Frame, dt: number) {
+  function render(s: Frame, dt: number, preview = false) {
     if (dt > 0) {
       adapt(dt, s)
     }
-    frame = s
+    if (!preview) {
+      frame = s
+    }
     renderer.setRenderTarget(color)
     renderer.clear()
     if (s.path.toLake > 0) {
@@ -169,9 +176,33 @@ export async function createWorld(canvas: HTMLCanvasElement, progress: number): 
   renderer.initTexture(waves)
   renderer.initRenderTarget(color)
 
+  async function preload(report: (fraction: number) => void) {
+    const transfer = .85
+    preloading = true
+    await art.preload(value => report(value * transfer))
+    // The visitors, orrery, light release and reflected figure exercise
+    // geometry and render targets not bound during shader compilation.
+    const poses = [chapters[0].at, chapters[1].at, chapters[2].at, release.from, .89, 0]
+    for (const [index, progress] of poses.entries()) {
+      await nextFrame()
+      if (disposed) {
+        throw new Error('花园场景已释放')
+      }
+      if (frame) {
+        break
+      }
+      render(compose({
+        progress, speed: 0, time: 0, panX: 0, panY: 0, reduced: true,
+      }, view.x / view.y), 0, true)
+      report(transfer + (1 - transfer) * (index + 1) / (poses.length + 1))
+    }
+    await waitForGPU(renderer)
+    report(1)
+  }
+
   function dispose() {
+    disposed = true
     art.dispose()
-    stop?.()
     for (const texture of [...Object.values(art.garden), ...Object.values(art.lake)]) {
       closeBitmap(texture.image)
     }
@@ -179,5 +210,5 @@ export async function createWorld(canvas: HTMLCanvasElement, progress: number): 
     renderer.forceContextLoss()
   }
 
-  return { resize, render, touch, ready: art.ready, dispose }
+  return { resize, render, touch, ready: art.ready, preload, dispose }
 }

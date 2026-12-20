@@ -76,13 +76,18 @@ function alpha(node: HTMLElement, value: number) {
   node.style.opacity = value.toFixed(4)
 }
 
-export function updateLoader(amount: number, elapsed: number, fade: number) {
+export function updateLoader(amount: number, elapsed: number, fade: number, phase?: string) {
   const value = Math.floor(amount * 100)
-  percent.textContent = String(value)
-  meter.setAttribute('aria-valuenow', String(value))
+  if (percent.textContent !== String(value)) {
+    percent.textContent = String(value)
+    meter.setAttribute('aria-valuenow', String(value))
+  }
   fill.style.transform = 'scaleX(' + amount + ')'
   const index = Math.max(0, Math.floor((elapsed - 0.85) / 0.34) + 1)
-  file.textContent = '雷绮罗姆 / ' + SCAN_LABELS[index % SCAN_LABELS.length]
+  const label = '雷绮罗姆 / ' + (phase ?? SCAN_LABELS[index % SCAN_LABELS.length])
+  if (file.textContent !== label) {
+    file.textContent = label
+  }
   alpha(loader, 1 - fade)
   loader.hidden = fade >= 1
 }

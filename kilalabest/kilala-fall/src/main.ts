@@ -11,11 +11,16 @@ import { shot } from './shot'
 import { Soundtrack } from './music'
 import { Playhead } from './timeline'
 
-async function prepare(canvas: HTMLCanvasElement) {
-  const scene = canvas.getContext('webgl2', { alpha: true, powerPreference: 'high-performance' })
-    ? stage(canvas, await loadAssets())
+async function prepare(canvas: HTMLCanvasElement, assets?: ReturnType<typeof loadAssets>) {
+  const scene = assets
+    ? stage(canvas, await assets.flight)
     : await (await import('./paper')).paper(canvas)
-  await scene.warmup()
+  try {
+    await scene.warmup()
+  } catch (error) {
+    scene.dispose()
+    throw error instanceof Error ? error : new Error(String(error))
+  }
   return scene
 }
 
@@ -52,18 +57,25 @@ export function start(): Player {
   const canvas = root.querySelector('canvas')!
   const preview = root.querySelector('img')!
   let card = document.getElementById('trailer')!.getBoundingClientRect()
-  preview.fetchPriority = 'high'
-  preview.src = card.width > card.height ? wide : tall
+  // During opening preloading the live card will be ready before it can
+  // be seen. Reserve the still for visitors who can already scroll.
+  const previewFrame = requestAnimationFrame(() => {
+    preview.fetchPriority = 'high'
+    preview.src = card.width > card.height ? wide : tall
+  })
   let disposed = false
   let scene: Awaited<ReturnType<typeof prepare>> | undefined
-  const prepared = task(prepare(canvas).then(result => {
+  const assets = canvas.getContext('webgl2', { alpha: true, powerPreference: 'high-performance' })
+    ? loadAssets() : undefined
+  const pending = prepare(canvas, assets).then(result => {
     if (disposed) {
       result.dispose()
     } else {
       scene = result
     }
-    return true
-  }))
+    return result
+  })
+  const prepared = task(pending)
   const enter = root.querySelector<HTMLButtonElement>('#enter')!
   const button = root.querySelector<HTMLButtonElement>('#sound')!
   const soundtrack = new Soundtrack()
@@ -78,6 +90,20 @@ export function start(): Player {
   document.addEventListener('visibilitychange', visibility)
   directory.addEventListener('toggle', visibility)
   return {
+    async preload(report) {
+      // Let the landing paintings and flask arrive during the flight rig's
+      // download and first shadow pass. Navigation reuses both promises.
+      cancelAnimationFrame(previewFrame)
+      const [result] = await Promise.all([
+        pending,
+        assets?.preload(value => report(value * .55)),
+      ])
+      report(.8)
+      if ('preload' in result) {
+        await result.preload()
+      }
+      report(1)
+    },
     ready(x) {
       // The card remains clickable on a cold scroll. Only playback needs
       // the live rig, and the landing has a separate deadline.
@@ -141,6 +167,7 @@ export function start(): Player {
       })
     },
     dispose() {
+      cancelAnimationFrame(previewFrame)
       document.removeEventListener('visibilitychange', visibility)
       directory.removeEventListener('toggle', visibility)
       soundtrack.dispose()

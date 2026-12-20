@@ -1,5 +1,5 @@
 import { introSound } from '../kilala-intro/src/sound'
-import { introReady, setActive } from '../kilala-intro/src/main'
+import { setActive, startIntro } from '../kilala-intro/src/main'
 import { element } from '../kilala-intro/src/ui'
 import { clamp } from '../lakeGoddess/src/motion'
 import { Autoplay } from './autoplay'
@@ -25,10 +25,10 @@ const preloadAt: Record<Scene, number> = {
   fall: stops.home,
   garden: 5.2,
   works: stops.lake - 1,
-  keystone: stops.lake,
+  keystone: stops.garden,
   stars: stops.works + 2,
-  games: stops.floor - 1,
-  book: stops.games,
+  games: stops.lake,
+  book: stops.stars,
 }
 // Give the landing first use of the connection. Start the heavier chapters
 // while the visitor is still reading the previous scene.
@@ -37,7 +37,6 @@ const compactPreload: Record<Scene, number> = {
   garden: 6.65,
   works: 15,
   stars: stops.works + 1,
-  games: 30,
   book: stops.floor,
 }
 const directory = element<HTMLDialogElement>('#directory')
@@ -51,6 +50,7 @@ const autoplay = new Autoplay()
 const pointer = { x: 0, y: 0 }
 const aim = { x: 0, y: 0 }
 const players = new Map<Scene, Player>()
+const primed = new Set<Scene>()
 const pending = new Map<Scene, Promise<void>>()
 const failed = new Set<Scene>()
 let visible = new Set<Scene>()
@@ -66,6 +66,50 @@ let ready = false
 function report(name: Scene, error: unknown) {
   console.error('Scene failed', name, error)
   failed.add(name)
+}
+
+// The gate is sequential so adjacent scenes reuse completed images. A scene
+// stays mounted until its first visit, even when its normal cue is far away.
+const opening = [
+  { name: 'fall', label: 'FALL INTO BLOOM', weight: .27 },
+  { name: 'garden', label: 'GARDEN & LAKE', weight: .40 },
+  { name: 'works', label: 'UNDERWATER WORKS', weight: .26 },
+  { name: 'keystone', label: 'KEYSTONE', weight: .01 },
+  { name: 'stars', label: 'ANIGALAXY', weight: .06 },
+] as const
+
+async function preloadOpening(report: (fraction: number, label: string) => void) {
+  measureConnection()
+  let completed = 0
+  try {
+    for (const { name, label, weight } of opening) {
+      const update = (progress: number) => report(completed + progress * weight, label)
+      update(0)
+      const module = await loaders[name]()
+      const player = await module.start(stops.home, update)
+      players.set(name, player)
+      await player.preload?.(update)
+      primed.add(name)
+      completed += weight
+    }
+  } catch (error) {
+    for (const player of players.values()) {
+      player.dispose?.()
+    }
+    throw error instanceof Error ? error : new Error(String(error))
+  }
+}
+
+// Enqueue the map before the eight book images, which share the same link.
+async function prefetchEnding() {
+  for (const name of ['games', 'book'] as const) {
+    try {
+      const module = await loaders[name]()
+      module.prefetch()
+    } catch (error) {
+      console.warn('章节预取失败，进入场景时重试', name, error)
+    }
+  }
 }
 
 function load(name: Scene, x: number) {
@@ -269,7 +313,7 @@ function prepare(x: number, now: number) {
     blockedAt ||= now
     waiting.hidden = now - blockedAt < 280
     const message = failed.has(missing)
-      ? '场景载入失败，请刷新或从目录跳转' : 'Loading · ' + element('#' + missing).ariaLabel
+      ? '场景载入失败，请刷新或从目录跳转' : 'Loading · ' + (element('#' + missing).ariaLabel ?? '湖底宝石')
     if (waiting.textContent !== message) {
       waiting.textContent = message
     }
@@ -281,6 +325,11 @@ function prepare(x: number, now: number) {
   const schedule = compactAssets() ? compactPreload : preloadAt
   for (const name of layers) {
     const [from, to] = spans[name]
+    if (x >= from) {
+      primed.delete(name)
+    } else if (primed.has(name)) {
+      continue
+    }
     const player = players.get(name)
     const start = connection?.saveData ? from : schedule[name]
     const approaching = x < to || (x < to + 1.2 && destination < position)
@@ -398,8 +447,19 @@ function followLink() {
 }
 
 layout()
-introReady.then(() => {
-  measureConnection()
+// Direct links and explicit data saving keep their targeted loading path.
+const direct = location.hash === '#portrait' || location.hash.startsWith('#anime/') ||
+  location.hash.startsWith('#/work')
+const preload = direct || connection?.saveData ? undefined : preloadOpening
+startIntro(preload).then(started => {
+  if (!started) {
+    return
+  }
+  if (primed.size) {
+    prefetchEnding()
+  } else {
+    measureConnection()
+  }
   ready = true
   followLink()
   window.addEventListener('hashchange', followLink)

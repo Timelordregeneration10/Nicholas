@@ -12,7 +12,7 @@ import dawn from '../../kilala-fall/src/art/dawn.webp?scene'
 import { magicPainter, skyPainter } from './sky'
 import { actorStart, mix, timeline, turns } from './timeline'
 import { mount, type Frame, type Player } from '../../story/layer'
-import { nextFrame, task } from '../../story/prewarm'
+import { nextFrame, prefetchImages, task } from '../../story/prewarm'
 import { between, stops } from '../../story/timeline'
 import css from './style.css?inline'
 import markup from './view.html?raw'
@@ -22,6 +22,11 @@ const pages = import.meta.glob<string>('../../public/maze/*.jpg', {
   query: '?scene',
   import: 'default',
 })
+const maze = paintings.slice(1).map(file => pages['../../public/' + file])
+
+export function prefetch() {
+  prefetchImages([opening, ...maze, cover], 'low')
+}
 
 export async function start(): Promise<Player> {
   const { root } = mount('book', markup, css)
@@ -51,7 +56,6 @@ export async function start(): Promise<Player> {
   const scene = new Scene()
   let disposed = false
   let preparing = Promise.resolve()
-  const maze = paintings.slice(1).map(file => pages['../../public/' + file])
   const prints = await loadPrints({ opening, cover, maze }, upload, () => disposed)
   const book = createBook(prints, lighting.projection)
   scene.add(book.root)

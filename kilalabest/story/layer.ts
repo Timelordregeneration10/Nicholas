@@ -15,6 +15,7 @@ export type Frame = Sample & {
 
 export interface Player {
   sound?: Track
+  preload?(report: (fraction: number) => void): Promise<void>
   ready?(x: number): boolean
   draw(frame: Frame): void
   sleep?(): void

@@ -1,3 +1,4 @@
+import { decodeImage, prefetchImages } from '../../story/prewarm'
 import { sky } from '../../story/sky'
 import { games } from './games'
 
@@ -7,15 +8,16 @@ const textures = import.meta.glob<string>('./art/*.webp', {
   import: 'default',
 })
 
+export function prefetch() {
+  prefetchImages(Object.values(textures), 'high')
+}
+
 async function decode(name: string) {
   const source = textures['./art/' + name]
   if (!source) {
     throw new Error('找不到贴图 ' + name)
   }
-  const image = new Image()
-  image.src = source
-  await image.decode()
-  return image
+  return decodeImage(source)
 }
 
 export async function loadArt() {

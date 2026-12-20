@@ -5,6 +5,8 @@ import { makeDisplay } from './display'
 import { makeSound } from './sound'
 import { FACE, MAP_START, storyAt } from './story'
 
+export { prefetch } from './assets'
+
 const MAX_PIXELS = 3_100_000
 
 export async function start(): Promise<Player> {

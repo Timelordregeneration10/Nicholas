@@ -30,7 +30,7 @@ function galleryPosition(x: number) {
   return journey.inProject ? journey.position : (x - stops.works) / stride
 }
 
-export async function start(x = stops.works): Promise<Player> {
+export async function start(x = stops.works, report?: (fraction: number) => void): Promise<Player> {
   const bed = new SandBed(innerWidth / innerHeight)
   const pointer = new Pointer()
   const ui = createInterface({
@@ -44,7 +44,7 @@ export async function start(x = stops.works): Promise<Player> {
   fullscreenControl()
   const canvas = el<HTMLCanvasElement>('#world')
   const entry = clamp(galleryPosition(x), 0, journey.last)
-  const world = await createWorld(canvas, bed, entry).catch(error => {
+  const world = await createWorld(canvas, bed, entry, report).catch(error => {
     console.warn('使用平面预览', error)
     body.classList.add('flat')
     return flatWorld(canvas, bed, entry)
@@ -115,6 +115,7 @@ export async function start(x = stops.works): Promise<Player> {
   return {
     step,
     sound: sound.setEnabled,
+    preload: world.preload,
     ready(x) {
       return world.ready(galleryPosition(x), journey.last)
     },

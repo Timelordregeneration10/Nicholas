@@ -119,6 +119,7 @@ export async function start(): Promise<Player> {
     // The full-screen canvas already supplies the light through the lake
     // and the stone. A second additive pass would also write opaque alpha.
     gem.halo.visible = false
+    await renderer?.compileAsync(scene, camera)
   }
 
   function resize() {

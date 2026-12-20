@@ -23,25 +23,94 @@ function observe(page) {
   })
 }
 
-// Hold specific downloads instead of relying on timing thresholds that
-// depend on the test machine. Earlier shots must still be interactive.
+// Hold specific downloads instead of relying on machine-dependent timings.
+async function hold(page, pattern) {
+  let release
+  const pending = new Promise(resolve => { release = resolve })
+  await page.route(pattern, async route => {
+    await pending
+    await route.continue()
+  })
+  return release
+}
+
+async function preloadedVisit() {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' })
+  observe(page)
+  const roses = '**/roses-*.webp'
+  const relic = '**/relic-*.webp'
+  const releaseFlowers = await hold(page, roses)
+  const releaseFloor = await hold(page, relic)
+  async function checkLoading(label) {
+    await page.waitForFunction(text => document.getElementById('file').textContent.includes(text), label)
+    assert.ok(await page.locator('body > #loader').isVisible())
+    assert.ok(Number(await page.locator('body > #loader #percent').textContent()) < 100)
+    assert.equal(await page.locator('html.loading').count(), 1)
+  }
+  try {
+    const flowers = page.waitForRequest(roses)
+    await page.goto(origin, { waitUntil: 'domcontentloaded' })
+    await flowers
+    await page.keyboard.press('Escape')
+    await checkLoading('FALL INTO BLOOM')
+    const floor = page.waitForRequest(relic)
+    releaseFlowers()
+    await floor
+    await checkLoading('UNDERWATER WORKS')
+    const pages = page.waitForRequest('**/content-*.webp')
+    releaseFloor()
+    await page.waitForSelector('html:not(.loading)')
+    await pages
+    assert.equal(await page.locator('body > #loader #percent').textContent(), '100')
+    assert.equal(await page.locator('#book #stage').count(), 0)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    // An immediate seek must render on the next tick with no fetch barrier.
+    for (const x of [1.1, 2.8, 8.14, 10.8, 13.35, 21.3, 25.55, 27, 32.8, 35.45]) {
+      const arrived = await page.evaluate(async target => {
+        scrollTo(0, innerHeight * target)
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        return Number(document.body.dataset.position)
+      }, x)
+      assert.ok(Math.abs(arrived - x) < .002, 'Stopped at ' + arrived + ' on the way to ' + x)
+    }
+    assert.deepEqual(errors, [])
+    console.log('Opening waits for the landing and lake bed before allowing rapid navigation')
+  } finally {
+    releaseFlowers()
+    releaseFloor()
+    await page.close()
+  }
+}
+
+async function interruptedVisit() {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  page.on('pageerror', error => errors.push(error.message))
+  try {
+    await page.route('**/roses-*.webp', route => route.abort(), { times: 1 })
+    await page.goto(origin, { waitUntil: 'domcontentloaded' })
+    const retry = page.locator('body > #loader .failure button')
+    await retry.waitFor()
+    assert.equal(await page.locator('html.loading').count(), 1)
+    assert.equal(await page.locator('body').getAttribute('data-position'), null)
+    await retry.click()
+    await page.waitForSelector('html:not(.loading)')
+    await page.waitForFunction(() => document.body.dataset.position === '0.0000')
+    assert.deepEqual(errors, [])
+    console.log('Interrupted opening shows a retry and recovers on reload')
+  } finally {
+    await page.close()
+  }
+}
+
+// In data-saving mode earlier shots must remain interactive on a cold visit.
 async function coldVisit() {
   const page = await browser.newPage({ reducedMotion: 'reduce' })
   observe(page)
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
   })
-  async function hold(pattern) {
-    let release
-    const pending = new Promise(resolve => { release = resolve })
-    await page.route(pattern, async route => {
-      await pending
-      await route.continue()
-    })
-    return release
-  }
-  const releaseRig = await hold('**/kilala-rest-*.bin')
-  const releaseFlowers = await hold('**/roses-*.webp')
+  const releaseRig = await hold(page, '**/kilala-rest-*.bin')
+  const releaseFlowers = await hold(page, '**/roses-*.webp')
   const at = x => page.waitForFunction(value =>
     Number(document.body.dataset.position) === value && document.getElementById('waiting').hidden, x)
   try {
@@ -472,6 +541,8 @@ async function linkedVisit() {
 try {
   const options = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }
   browser = await chromium.launch(options)
+  await preloadedVisit()
+  await interruptedVisit()
   await coldVisit()
   await visit(1280, 800, false)
   await visit(390, 844, true)

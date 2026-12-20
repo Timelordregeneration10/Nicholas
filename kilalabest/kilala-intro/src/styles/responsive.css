@@ -65,7 +65,7 @@
     font-size: min(2.666667vw, 2.25dvh);
   }
 
-  .desktop, .rail, .chapters, #file, #scroll, .clubroom, .scroll-thumb {
+  .desktop, .rail, .chapters, #scroll, .clubroom, .scroll-thumb {
     display: none;
   }
 
@@ -111,9 +111,20 @@
     bottom: 1.4rem;
   }
 
+  #file {
+    position: absolute;
+    top: calc(100% + 2.8rem);
+    width: max-content;
+    max-width: 86vw;
+    color: #646464;
+    font-size: 1rem;
+    line-height: 1.3;
+    text-align: center;
+  }
+
   #enable-audio {
     top: auto;
-    bottom: 5rem;
+    bottom: calc(10rem + env(safe-area-inset-bottom));
     transform: translateX(-50%);
   }
 

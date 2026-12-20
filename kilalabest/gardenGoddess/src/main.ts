@@ -33,6 +33,7 @@ export async function start(x = 0): Promise<Player> {
   }
   let previous = 0
   return {
+    preload: world.preload,
     ready: x => world.ready(sample(x).garden),
     draw({ x, garden, time, pointer, dt, reduced, resized, vanish, dive, impact }) {
       if (resized) {

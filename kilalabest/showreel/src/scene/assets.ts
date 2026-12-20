@@ -54,7 +54,7 @@ async function flowers() {
   return points
 }
 
-export async function loadAssets(entry: number) {
+export async function loadAssets(entry: number, report?: (fraction: number) => void) {
   const loader = new TextureLoader()
   const images = new ImageLoader()
   const covers = works.map(() => new Texture())
@@ -66,13 +66,22 @@ export async function loadAssets(entry: number) {
   }
   const indices = works.map((_, i) => i)
   const visible = indices.filter(i => cardOpacity(Math.abs(i - entry)) > 0)
+  const surfaces = [matcap, glass, grain, tuff, shore]
+  const models = [loadModel(mooring), geometry(jelly), flowers()] as const
+  const total = models.length + visible.length + surfaces.length
+  let completed = 0
+  async function track<T>(request: Promise<T>) {
+    const result = await request
+    completed++
+    report?.(.5 * completed / total)
+    return result
+  }
   const [anchor, bell, flora, first, maps] = await Promise.all([
-    loadModel(mooring),
-    geometry(jelly),
-    flowers(),
-    Promise.all(visible.map(cover)),
-    Promise.all([matcap, glass, grain, tuff, shore]
-      .map(url => loader.loadAsync(url))),
+    track(models[0]),
+    track(models[1]),
+    track(models[2]),
+    Promise.all(visible.map(index => track(cover(index)))),
+    Promise.all(surfaces.map(url => track(loader.loadAsync(url)))),
   ])
   const [metal, normal, grit, rock, skyline] = maps
   for (const texture of [grit, normal]) {

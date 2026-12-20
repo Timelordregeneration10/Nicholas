@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three'
+import { waitForGPU } from '../../story/prewarm'
 import { initControls } from './controls'
 import {
   CARD_START, OPENING_END, PRINT_END, STORY_LENGTH, TITLE_AT, damp, isStacked, opening, range, transition,
@@ -6,7 +7,7 @@ import {
 import { loadArtwork } from './scene/assets'
 import type { createPaperStage } from './scene/paper'
 import { createPrinting } from './scene/printing'
-import { createStage, sizeRenderer } from './scene/stage'
+import { createStage } from './scene/stage'
 import { effect, initSound, suspendAudio, updateSound } from './sound'
 import { initStudy } from './study'
 import { display, element, fail, resetIntro, updateLoader } from './ui'
@@ -17,7 +18,8 @@ const story = element('#story')
 const thumb = element('.scroll-thumb')
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const REPLAY_LEAD = 1.36
-const PRINT_LEAD = 2.4
+const PORTRAIT_SHARE = .22
+type Preload = (report: (fraction: number, label: string) => void) => Promise<void>
 const POINTER_RESPONSE = 3
 const SCROLL_RESPONSE = 9
 
@@ -25,7 +27,7 @@ let start = performance.now() / 1000
 const pointer = { x: 0, y: 0 }
 const target = { x: 0, y: 0 }
 let stage: ReturnType<typeof createStage> | Awaited<ReturnType<typeof createPaperStage>> | undefined
-let drawPrint: ((time: number) => void) | undefined
+let phase: string | undefined = 'KIRARA BERNSTEIN / PORTRAIT'
 let measured = 0
 let begins = Infinity
 let lastTime = start
@@ -101,6 +103,7 @@ function pause(value: boolean) {
 
 function replay() {
   resetIntro()
+  phase = undefined
   start = clock()
   begins = start + REPLAY_LEAD
   skipRequested = false
@@ -115,6 +118,7 @@ function replay() {
 
 function skip() {
   skipRequested = true
+  element('#skip').hidden = true
   dirty = true
   requestFrame()
 }
@@ -149,15 +153,7 @@ function render(timestamp: number) {
   const dt = Math.min(.1, Math.max(0, now - lastTime))
   lastTime = now
   const previous = time
-  if (!stage && drawPrint && !skipRequested && begins === Infinity) {
-    // Only borrow the opening when the remaining transfer is likely to
-    // fit before the portrait turns. On slower links keep showing progress.
-    const elapsed = now - start
-    if (measured * (elapsed + PRINT_LEAD) >= elapsed) {
-      begins = now
-    }
-  }
-  if (stage && (skipRequested || (scrollY > 0 && time < TITLE_AT))) {
+  if (begins !== Infinity && (skipRequested || (scrollY > 0 && time < TITLE_AT))) {
     begins = now - OPENING_END
     skipRequested = false
     destination = Math.min(STORY_LENGTH, scrollY / height)
@@ -168,14 +164,10 @@ function render(timestamp: number) {
   if (previous < 0.5) {
     const elapsed = now - start
     const count = 0.55 * range(elapsed, 0.58, 0.07) + 0.45 * range(elapsed, 0.68, 0.47)
-    const shown = time >= 0 ? 1 : Math.min(count, measured)
-    updateLoader(shown, elapsed, range(time, 0.1, 0.27))
+    const shown = time >= 0 ? 1 : Math.min(count, measured, .99)
+    updateLoader(shown, elapsed, range(time, 0.1, 0.27), phase)
   }
   if (!stage || time < 0) {
-    if (time >= 0) {
-      drawPrint?.(time)
-      updateSound(time, false)
-    }
     requestFrame()
     return
   }
@@ -213,11 +205,12 @@ function render(timestamp: number) {
   }
 }
 
-async function startStory() {
+async function startStory(preload?: Preload) {
   initSound()
   const study = initStudy(canvas, () => stage && 'study' in stage ? stage.study : undefined,
     reduceMotion, layout)
   const openArt = initControls(jump, skip, replay, pause, study.reset)
+  element('#skip').hidden = skipRequested
   requestFrame()
   const context = canvas.getContext('webgl2', {
     alpha: true,
@@ -225,45 +218,47 @@ async function startStory() {
     antialias: true,
     powerPreference: 'high-performance',
   })
+  const share = context && preload ? PORTRAIT_SHARE : 1
+  let renderer: WebGLRenderer | undefined
   function report(value: number) {
-    measured = value
+    measured = value * share
   }
   if (context) {
     const { plates, artwork } = loadArtwork(report)
-    const renderer = new WebGLRenderer({ canvas, context, alpha: true })
+    renderer = new WebGLRenderer({ canvas, context, alpha: true })
     renderer.autoClear = false
     renderer.setClearColor(0, 0)
-    const printing = plates.then(([pattern, logo]) => {
-      const paper = createPrinting(pattern, logo)
-      drawPrint = seconds => {
-        if (paper.viewport.x !== innerWidth || paper.viewport.y !== innerHeight) {
-          sizeRenderer(renderer, innerWidth, innerHeight)
-          paper.viewport.set(innerWidth, innerHeight)
-        }
-        renderer.clear()
-        paper.background(renderer, opening(Math.min(seconds, PRINT_LEAD)))
-      }
-      return paper
-    })
-    const [art, print] = await Promise.all([artwork, printing])
-    const portrait = createStage(renderer, art, print)
-    if (!skipRequested) {
+    const [art, [pattern, logo]] = await Promise.all([artwork, plates])
+    const portrait = createStage(renderer, art, createPrinting(pattern, logo))
+    try {
       await portrait.compile()
+      if (preload) {
+        await preload((fraction, label) => {
+          phase = label
+          measured = share + (1 - share) * fraction
+        })
+      }
+    } catch (error) {
+      portrait.dispose()
+      throw error instanceof Error ? error : new Error(String(error))
     }
     stage = portrait
-    drawPrint = undefined
   } else {
     const { createPaperStage } = await import('./scene/paper')
     stage = await createPaperStage(canvas, report)
   }
   layout()
-  // Warm the portrait without replacing a partially printed frame.
+  // A skip can bypass the animation only after the first frame is ready.
   if (!skipRequested) {
     stage.draw(opening(4.8), transition(0.85), pointer)
-    stage.draw(opening(Math.max(0, Math.min(time, PRINT_LEAD))), transition(0), pointer)
+  }
+  stage.draw(opening(skipRequested ? OPENING_END : 0), transition(0), pointer)
+  if (renderer) {
+    await waitForGPU(renderer)
   }
   measured = 1
-  begins = begins === Infinity ? clock() : Math.max(begins, clock() - PRINT_LEAD)
+  phase = 'READY'
+  begins = clock()
   initInteraction()
   requestFrame()
   if (location.hash === '#portrait') {
@@ -301,10 +296,16 @@ function initInteraction() {
   })
 }
 
-export const introReady = startStory().catch(error => {
-  stopped = true
-  cancelAnimationFrame(frame)
-  suspendAudio(true)
-  stage?.dispose()
-  fail('场景加载失败，请检查本地资源是否完整，或重新加载。', error)
-})
+export async function startIntro(preload?: Preload) {
+  try {
+    await startStory(preload)
+    return true
+  } catch (error) {
+    stopped = true
+    cancelAnimationFrame(frame)
+    suspendAudio(true)
+    stage?.dispose()
+    fail('场景加载失败，请检查网络后重新加载。', error)
+    return false
+  }
+}

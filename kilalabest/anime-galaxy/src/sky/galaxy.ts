@@ -31,6 +31,7 @@ export class Galaxy {
   private started = false
   private frameId = 0
   private suspended = false
+  private resized = true
 
   constructor(choose: (anime: Anime | null) => void) {
     this.open = i => choose(i === null ? null : library[i])
@@ -48,7 +49,12 @@ export class Galaxy {
       move: () => this.moved(),
     })
     this.canvas.dataset.renderer = this.renderer.mode
-    window.addEventListener('resize', () => this.resize())
+    window.addEventListener('resize', () => {
+      this.resized = true
+      if (this.started && !this.suspended) {
+        this.syncSize()
+      }
+    })
     document.addEventListener('visibilitychange', () => this.invalidate())
     this.motion.addEventListener('change', () => {
       this.view.reduced = this.motion.matches
@@ -61,15 +67,20 @@ export class Galaxy {
 
   async start() {
     await Promise.all([this.renderer.ready, document.fonts.ready])
-    this.resize()
+    this.syncSize()
     this.started = true
-    this.draw(performance.now())
     body.classList.add('ready')
   }
 
-  private resize() {
+  // Defer hidden resizes until a shot needs the star texture. Mobile
+  // browser controls can change the viewport many times during a scroll.
+  syncSize() {
+    if (!this.resized) {
+      return
+    }
     const { clientWidth, clientHeight } = this.canvas
     if (clientWidth && clientHeight) {
+      this.resized = false
       this.view.resize(clientWidth, clientHeight, window.devicePixelRatio)
       this.renderer.resize()
       if (this.started && this.suspended) {
@@ -175,6 +186,7 @@ export class Galaxy {
   }
 
   capture() {
+    this.view.update(0, false)
     this.renderer.draw(this.time, null, null)
     capture(this.canvas)
   }

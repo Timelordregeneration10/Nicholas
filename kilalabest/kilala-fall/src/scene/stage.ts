@@ -3,9 +3,10 @@ import {
   WebGLRenderer, WebGLRenderTarget,
 } from 'three'
 import { makeWaves, quad } from '@lake/materials'
-import { nextFrame, prewarm, task } from '../../../story/prewarm'
-import { loadLanding, type Assets } from '../assets'
+import { nextFrame, prewarm, task, waitForGPU } from '../../../story/prewarm'
+import type { Assets } from '../assets'
 import { shot, type Shot } from '../shot'
+import { LAND } from '../timeline'
 import finish from '../shaders/finish.frag.glsl?raw'
 import bloom from '../shaders/flare.frag.glsl?raw'
 import { air } from './air'
@@ -21,7 +22,7 @@ import { vessel } from './vessel'
 const maxPixels = 3_110_400
 const minPixels = 460_800
 
-export function stage(canvas: HTMLCanvasElement, { actor, art }: Assets) {
+export function stage(canvas: HTMLCanvasElement, { actor, art, landingAssets }: Assets) {
   const renderer = new WebGLRenderer({ canvas, powerPreference: 'high-performance' })
   renderer.autoClear = false
   const camera = new PerspectiveCamera(49, 1, .036, 110)
@@ -36,8 +37,8 @@ export function stage(canvas: HTMLCanvasElement, { actor, art }: Assets) {
   const streamers = trails(kilala.trace)
   const garden = createGarden(art, view, noise)
   let bottle: ReturnType<typeof vessel> | undefined
-  let landing: (() => boolean | undefined) | undefined
-  let cancel: (() => void) | undefined
+  let landing: ReturnType<typeof requestLanding> | undefined
+  let playing = false
   let disposed = false
   scene.add(flight.group, tunnel.mesh, kilala.pivot, streamers.group, motes.group, guide.group)
 
@@ -59,7 +60,9 @@ export function stage(canvas: HTMLCanvasElement, { actor, art }: Assets) {
   let quick = 0
 
   function resolution(width: number, height: number) {
-    renderer.setSize(width, height, false)
+    if (canvas.width !== width || canvas.height !== height) {
+      renderer.setSize(width, height, false)
+    }
     renderer.getDrawingBufferSize(view)
     film.setSize(view.x, view.y)
     glow.setSize(Math.ceil(view.x / 4), Math.ceil(view.y / 4))
@@ -97,7 +100,7 @@ export function stage(canvas: HTMLCanvasElement, { actor, art }: Assets) {
     }
   }
 
-  function render(s: Shot, dt = 0) {
+  function draw(s: Shot, dt = 0) {
     if (dt > 0) {
       adapt(dt)
     }
@@ -133,19 +136,24 @@ export function stage(canvas: HTMLCanvasElement, { actor, art }: Assets) {
     for (const pass of garden.passes) {
       renderer.compile(pass, camera)
     }
-    const { flask, textures } = await loadLanding(art)
-    if (!disposed) {
-      bottle = vessel(flask)
-      scene.add(bottle.group)
-      cancel = prewarm(renderer, textures)
-      renderer.compile(bottle.group, camera)
+    const { flask, textures } = await landingAssets()
+    if (disposed) {
+      return false
     }
-    return true
+    bottle = vessel(flask)
+    scene.add(bottle.group)
+    renderer.compile(bottle.group, camera)
+    return prewarm(renderer, textures, () => disposed)
+  }
+
+  function requestLanding() {
+    const promise = prepareLanding()
+    return { promise, ready: task(promise) }
   }
 
   function ready(t: number) {
-    landing ??= task(prepareLanding())
-    return t <= firstArch || !!landing()
+    landing ??= requestLanding()
+    return t <= firstArch || !!landing.ready()
   }
 
   // Split the initial shader work across frames while the intro is playing.
@@ -154,17 +162,43 @@ export function stage(canvas: HTMLCanvasElement, { actor, art }: Assets) {
     await renderer.compileAsync(scene, camera)
     for (const t of [0, 4.8, 11]) {
       await nextFrame()
-      render(shot(t, 120 / 72))
+      draw(shot(t, 120 / 72))
     }
     resize()
   }
 
+  async function preload() {
+    if (disposed) {
+      throw new Error('坠落场景已释放')
+    }
+    landing ??= requestLanding()
+    await landing.promise
+    // Draw the translucent arches, bottle, flowers and shadow pass into
+    // the real multisample target. Finish on the actual first card pose.
+    for (const t of [18.6, LAND, 0]) {
+      await nextFrame()
+      if (disposed) {
+        throw new Error('坠落场景已释放')
+      }
+      if (playing) {
+        break
+      }
+      draw(shot(t, view.x / view.y))
+    }
+    await waitForGPU(renderer)
+  }
+
   function dispose() {
     disposed = true
-    cancel?.()
     renderer.dispose()
     renderer.forceContextLoss()
   }
 
-  return { render, resize, warmup, ready, dispose }
+  return {
+    render(s: Shot, dt: number) {
+      playing = true
+      draw(s, dt)
+    },
+    resize, warmup, preload, ready, dispose,
+  }
 }
