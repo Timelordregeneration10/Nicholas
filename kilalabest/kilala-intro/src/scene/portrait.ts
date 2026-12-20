@@ -1,17 +1,18 @@
 import {
   BackSide, Bone, CanvasTexture, DepthTexture, DoubleSide, EqualStencilFunc, Euler,
-  Group, Matrix4, MeshDepthMaterial, MeshStandardMaterial, NoColorSpace, OrthographicCamera,
+  Group, Matrix4, MeshDepthMaterial, MeshStandardMaterial, OrthographicCamera,
   Quaternion, Scene, ShaderMaterial, SkinnedMesh, Vector2, Vector3, WebGLRenderTarget,
   type WebGLRenderer,
 } from 'three'
 import { blinkFrame, type Pointer } from '../motion'
-import { eyeX, eyeY, paintIris, paintLids } from './paint'
+import { eyeX, eyeY, paintFace, paintIris, paintLids } from './paint'
 import vertexShader from '../shaders/portrait.vert?raw'
 import fragmentShader from '../shaders/portrait.frag?raw'
 
 const SHADOW_SIZE = 1024
 const RADIAN = Math.PI / 180
 const EYE_HEIGHT = 1.5
+const SHOULDER_TURN = -20
 
 function texture(size: number, paint: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas')
@@ -47,13 +48,16 @@ function skeleton(model: Group) {
   }
 }
 
-export function createPortrait(model: Group, viewSize: Vector2) {
+export function createPortrait(model: Group, prop: Group, viewSize: Vector2) {
+  const grip = skeleton(prop)
   const aim = skeleton(model)
   const root = new Scene()
   const pivot = new Group()
   root.add(pivot)
-  pivot.add(model)
+  pivot.add(model, prop)
+  prop.position.y = -EYE_HEIGHT
   model.position.y = -EYE_HEIGHT
+  model.rotation.y = SHOULDER_TURN * RADIAN
 
   const light = new OrthographicCamera(-.39, .39, .32, -.67, .1, 1.9)
   const lamp = new Vector3(-.65, .63, .91).normalize()
@@ -65,6 +69,7 @@ export function createPortrait(model: Group, viewSize: Vector2) {
     depthTexture: new DepthTexture(SHADOW_SIZE, SHADOW_SIZE),
   })
   const shadow = new MeshDepthMaterial({ side: DoubleSide })
+  const face = texture(1536, paintFace)
   const lids = texture(2304, paintLids)
   const iris = texture(512, paintIris)
   const uniforms = {
@@ -72,6 +77,7 @@ export function createPortrait(model: Group, viewSize: Vector2) {
     sunProjection: { value: projection },
     depthMap: { value: depth.depthTexture },
     viewSize: { value: viewSize },
+    face: { value: face },
     iris: { value: iris },
     lids: { value: lids },
     blink: { value: 0 },
@@ -81,7 +87,7 @@ export function createPortrait(model: Group, viewSize: Vector2) {
   }
 
   const surfaces: SkinnedMesh[] = []
-  model.traverse(node => {
+  pivot.traverse(node => {
     if (node instanceof SkinnedMesh) {
       surfaces.push(node)
     }
@@ -89,11 +95,12 @@ export function createPortrait(model: Group, viewSize: Vector2) {
 
   function material(source: MeshStandardMaterial, outline = false) {
     const name = source.name
-    const hair = ['Hair', 'Honey', 'Butter', 'Lock', 'Fringe', 'Tuft'].includes(name)
-    const kind = name.toUpperCase()
-    if (source.map) {
-      source.map.colorSpace = NoColorSpace
+    const hairColor: unknown = source.userData.hairColor
+    const hair = typeof hairColor === 'string'
+    if (hair) {
+      source.color.set(hairColor)
     }
+    const kind = name.toUpperCase()
     return new ShaderMaterial({
       name,
       vertexShader,
@@ -106,7 +113,6 @@ export function createPortrait(model: Group, viewSize: Vector2) {
       uniforms: {
         ...uniforms,
         paint: { value: source.color.clone().convertLinearToSRGB() },
-        face: { value: source.map },
         pen: { value: name === 'Finger' ? .58 : hair ? .86 : 1 },
       },
     })
@@ -142,9 +148,15 @@ export function createPortrait(model: Group, viewSize: Vector2) {
     uniforms.gaze.value.set(2.2 + 3.2 * pointer.x + .36 * glance, -.65 + 2.45 * pointer.y)
     pivot.scale.setScalar(scale)
     pivot.rotation.y = turn
+    // The shared torso faces forward in freefall. Turn its shoulders to
+    // meet the posed arms, while the face still looks at the reader.
     aim('Chest', .28 * breath, 0, .23 * glance)
+    aim('ArmL', -6, 0, -5)
+    aim('ArmR', 4, 0, 5)
+    aim('Neck', 0, -SHOULDER_TURN, 0)
     aim('Head', 1 + .7 * glance + pointer.y, -15 + .55 * breath + pointer.x, 5 - .63 * glance)
-    aim('Wrist', -.88 * breath, .85 * glance, 2 * wind)
+    grip('Chest', .28 * breath, 0, .23 * glance)
+    grip('Wrist', -.88 * breath, .85 * glance, 2 * wind)
     aim('Crown', 4 * wind, 0, 4 * Math.sin(t * 3.3))
     aim('Fringe', -.6 * wind, .84 * glance, .6 * wind)
     aim('Nape', 1.4 * wind, .86 * breath, 1.7 * glance)
@@ -170,9 +182,6 @@ export function createPortrait(model: Group, viewSize: Vector2) {
     }
     for (const surface of surfaces) {
       surface.geometry.dispose()
-      if (surface.material instanceof ShaderMaterial) {
-        surface.material.uniforms.face.value?.dispose()
-      }
     }
     root.traverse(node => {
       if (node instanceof SkinnedMesh && node.material instanceof ShaderMaterial) {
@@ -181,6 +190,7 @@ export function createPortrait(model: Group, viewSize: Vector2) {
     })
     shadow.dispose()
     depth.dispose()
+    face.dispose()
     iris.dispose()
     lids.dispose()
   }

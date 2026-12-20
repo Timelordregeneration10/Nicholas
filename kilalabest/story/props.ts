@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3,
 } from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { loadModel } from './model'
 import crystal from './shaders/crystal.frag.glsl?raw'
 import glimmer from './shaders/glimmer.frag.glsl?raw'
 
@@ -19,7 +19,7 @@ const vertexShader = `
 // Both pieces are modeled in Blender. Keep their facets, metalwork and inner
 // star separate so the lighting follows the camera as the object turns.
 export async function loadCrystal(url: string) {
-  const { scene } = await new GLTFLoader().loadAsync(url)
+  const { scene } = await loadModel(url)
   const light = { value: 0 }
   const hue = { value: new Vector3(.19, .63, 1) }
   const clock = { value: 0 }

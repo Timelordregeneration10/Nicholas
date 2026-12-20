@@ -3,7 +3,7 @@ import { games } from './games'
 
 const textures = import.meta.glob<string>('./art/*.webp', {
   eager: true,
-  query: '?url',
+  query: '?scene',
   import: 'default',
 })
 

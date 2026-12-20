@@ -4,7 +4,7 @@ import { works } from '../works'
 import type { SandBed } from '../lake/sand'
 import { liftStart, masonry, outline, socketAt, stonePose, washEnd } from '../lake/stones'
 import { centreZ, diveCamera, eyeDistance, span } from './camera'
-import type { Journey } from '../motion'
+import { cardOpacity, type Journey } from '../motion'
 import { Shoal } from './swimmers'
 import still from '../art/still.webp'
 import deep from '../art/chain.webp'
@@ -12,13 +12,14 @@ import wide from '../art/anchor-wide.webp'
 import tall from '../art/anchor-tall.webp'
 import sand from '../art/sand.webp'
 import { sky } from '../../../story/sky'
+import { task } from '../../../story/prewarm'
 import { root } from '../page'
 import carving from '../art/relic.webp'
 import tuff from '../art/tuff.webp'
 
 // Canvas 2D shares the gestures, simulation and timing of the WebGL scene.
 // The sea and anchor use stills from the same camera on this path.
-export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed): Promise<World> {
+export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed, entry: number): Promise<World> {
   const fallback = document.createElement('canvas')
   fallback.id = canvas.id
   fallback.ariaHidden = 'true'
@@ -32,8 +33,7 @@ export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed): Promis
   const layer = document.createElement('canvas')
   const paint = layer.getContext('2d')!
   const shoal = new Shoal()
-  const plates = [still, sand, carving, tuff, deep, wide, tall]
-  const [water, sediment, relief, rock, chain, landscape, portrait] = await Promise.all(plates.map(async url => {
+  async function load(url: string) {
     const image = new Image()
     image.src = url
     try {
@@ -42,11 +42,14 @@ export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed): Promis
       console.warn('预览贴图不可用', error)
     }
     return image
-  }))
+  }
+  const visible = works.filter((_, i) => cardOpacity(Math.abs(i - entry)) > 0)
+  const [water, chain] = await Promise.all([still, deep, ...visible.map(work => work.cover)].map(load))
   const links = root.querySelectorAll<HTMLElement>('.card')
   links.forEach((link, i) => {
     link.style.backgroundImage = `url("${works[i].cover}")`
   })
+  const floor = task(Promise.all([sand, carving, tuff, wide, tall].map(load)))
   function courses() {
     const { cells, diameter } = masonry(innerWidth / innerHeight)
     return { diameter, cells: cells.map(cell => ({ cell, path: outline(cell) })) }
@@ -80,6 +83,7 @@ export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed): Promis
   }
 
   function lake(flight: number, reduced: boolean) {
+    const [sediment, relief, rock] = floor()!
     cover(sky)
     const { cells, diameter } = grid
     const charge = ramp(flight, socketAt, liftStart)
@@ -166,6 +170,7 @@ export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed): Promis
   const base = .813
   const feather = .105
   function descend(journey: Journey) {
+    const [sediment, , , landscape, portrait] = floor()!
     const camera = diveCamera(journey)
     const c = Math.cos(camera.pitch)
     const s = -Math.sin(camera.pitch)
@@ -219,6 +224,9 @@ export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed): Promis
 
   return {
     resize,
+    ready(position, last) {
+      return position <= last || !!floor()
+    },
     draw(frame, plates, _, samples) {
       const { journey, time, reduced, height, width } = frame
       submerge(journey.immersion, time, width, height)

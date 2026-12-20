@@ -1,5 +1,5 @@
 attribute vec4 tint;
-uniform float time, travel, pixels, aspect;
+uniform float time, travel, pixels, aspect, flowerScale;
 uniform vec4 wake;
 varying vec4 pearl;
 
@@ -25,5 +25,5 @@ void main() {
   vec3 color = sqrt(tint.rgb) * (.42 + 1.3 * pulse * pulse) * (.55 + flare * .94);
   color += vec3(.044, .069, .18) + pressure * (.72 + tint.a) * vec3(.4, .9, 1.);
   pearl = vec4(color, alpha * (.46 + .22 * tint.a));
-  gl_PointSize = max(1., size * depth * pixels * (.89 + .49 * pressure));
+  gl_PointSize = max(1., size * depth * pixels * flowerScale * (.89 + .49 * pressure));
 }

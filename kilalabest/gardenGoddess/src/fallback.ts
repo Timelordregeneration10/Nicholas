@@ -1,5 +1,5 @@
 import { createWorld as createLake } from '@lake/fallback'
-import { type Art } from './art'
+import { loadArt, readImage } from './art'
 import { entryWidth } from './arch'
 import { guide, offering } from './guide'
 import {
@@ -9,7 +9,8 @@ import {
 
 // A software path for machines where a WebGL 2 context is unavailable.
 // Use the original painted path, and draw on the same surface as the lake.
-export function createFallback(canvas: HTMLCanvasElement, art: Art): Stage {
+export function createFallback(canvas: HTMLCanvasElement, progress: number): Stage {
+  const art = loadArt(progress, () => new Image(), readImage, ['marble', 'wisteria', 'plume'])
   const lake = createLake(canvas, art.lake)
   const brush = canvas.getContext('2d')!
   const random = randomSequence(124)
@@ -356,5 +357,5 @@ export function createFallback(canvas: HTMLCanvasElement, art: Art): Stage {
     }
     return true
   }
-  return { render, resize: lake.resize, touch }
+  return { render, resize: lake.resize, touch, ready: art.ready, dispose: art.dispose }
 }

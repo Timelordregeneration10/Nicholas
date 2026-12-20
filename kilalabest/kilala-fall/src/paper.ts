@@ -10,7 +10,7 @@ const frames = [
 
 export async function paper(canvas: HTMLCanvasElement) {
   const context = canvas.getContext('2d')!
-  const current = await stills(frames.map(([id]) => id))
+  const { current, ready: decoded } = await stills(frames.map(([id]) => id), true)
   let displayed: HTMLImageElement[] = []
   const cues = frames.map(([, x]) => sample(x).fall)
   const random = randomSequence(39)
@@ -18,6 +18,16 @@ export async function paper(canvas: HTMLCanvasElement) {
     x: random(), y: random(), depth: .4 + .6 * random(), phase: Math.PI * 2 * random(),
   }))
   let last = -1
+  function frameAt(t: number) {
+    const index = cues.filter(cue => t >= cue).length - 1
+    const next = cues[index + 1]
+    const blend = next === undefined ? 0 : smooth(Math.max(cues[index], next - 1.1), next, t)
+    return { index, blend }
+  }
+  function ready(t: number) {
+    const { index, blend } = frameAt(t)
+    return decoded(index) && (blend === 0 || decoded(index + 1))
+  }
   function resize() {
     canvas.width = innerWidth
     canvas.height = innerHeight
@@ -31,7 +41,7 @@ export async function paper(canvas: HTMLCanvasElement) {
     }
     displayed = images
     last = t
-    const index = cues.filter(cue => t >= cue).length - 1
+    const { index, blend } = frameAt(t)
     const { width, height } = canvas
     const scale = Math.max(width / images[0].width, height / images[0].height)
     const w = images[0].width * scale
@@ -40,12 +50,9 @@ export async function paper(canvas: HTMLCanvasElement) {
     const top = (height - h) / 2
     context.globalAlpha = 1
     context.drawImage(images[index], left, top, w, h)
-    if (index < images.length - 1) {
-      const next = cues[index + 1]
-      context.globalAlpha = smooth(Math.max(cues[index], next - 1.1), next, t)
-      if (context.globalAlpha > 0) {
-        context.drawImage(images[index + 1], left, top, w, h)
-      }
+    if (blend > 0) {
+      context.globalAlpha = blend
+      context.drawImage(images[index + 1], left, top, w, h)
     }
     if (air) {
       context.fillStyle = '#fff6c1'
@@ -61,5 +68,5 @@ export async function paper(canvas: HTMLCanvasElement) {
       }
     }
   }
-  return { resize, render, warmup: resize, dispose: () => { canvas.width = 0 } }
+  return { resize, render, ready, warmup: resize, dispose: () => { canvas.width = 0 } }
 }

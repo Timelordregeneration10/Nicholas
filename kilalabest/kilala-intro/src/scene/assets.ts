@@ -1,34 +1,51 @@
 import { NoColorSpace, TextureLoader } from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js'
-import portraitUrl from '../art/kirara.glb?url'
+import { loadModel } from '../../../story/model'
+import { loadUpper } from '../../../story/actor'
+import propUrl from '../art/kirara.glb?prop'
 import panelPaths from '../art/panels.svg?raw'
-import backgroundUrl from '../art/clubroom.webp'
+import backgroundUrl from '../art/clubroom-preview.webp'
 import inkUrl from '../art/pattern.webp'
 import logoUrl from '../art/kila.svg'
 
-export async function loadArtwork(report: (value: number) => void) {
+export function loadArtwork(report: (value: number) => void) {
   const image = new TextureLoader()
-  const panels = new SVGLoader().parse(panelPaths)
   let completed = 0
-  async function track<T>(task: Promise<T>, weight: number) {
-    const value = await task
+  let model = 0
+  function progress(fraction: number) {
+    model = fraction * .52
+    report(completed + model)
+  }
+  async function texture(url: string, weight: number) {
+    const map = await image.loadAsync(url)
+    map.colorSpace = NoColorSpace
     completed += weight
-    report(completed)
-    return value
+    report(completed + model)
+    return map
   }
 
-  const [portrait, room, pattern, logo] = await Promise.all([
-    track(new GLTFLoader().loadAsync(portraitUrl), 0.58),
-    track(image.loadAsync(backgroundUrl), 0.18),
-    track(image.loadAsync(inkUrl), 0.11),
-    track(image.loadAsync(logoUrl), 0.04),
-    track(document.fonts.ready, 0.04),
-  ])
-  for (const map of [room, pattern, logo]) {
-    map.colorSpace = NoColorSpace
-  }
-  return { portrait: portrait.scene, panels, room, pattern, logo }
+  // The black opening uses only these two plates. Fetch the character in
+  // parallel and let the first strokes play while it is still arriving.
+  const plates = Promise.all([texture(inkUrl, .23), texture(logoUrl, .01)])
+  const prop = loadModel(propUrl).then(({ scene }) => {
+    completed += .12
+    report(completed + model)
+    return scene
+  })
+  const portrait = loadUpper(event => {
+    if (event.lengthComputable && event.total > 0) {
+      progress(Math.min(1, event.loaded / event.total))
+    }
+  }).then(({ scene }) => {
+    progress(1)
+    return scene
+  })
+  const artwork = Promise.all([portrait, prop, texture(backgroundUrl, .12)])
+    .then(([portrait, prop, room]) => {
+      const panels = new SVGLoader().parse(panelPaths)
+      return { portrait, prop, panels, room }
+    })
+  return { plates, artwork }
 }
 
-export type Artwork = Awaited<ReturnType<typeof loadArtwork>>
+export type Artwork = Awaited<ReturnType<typeof loadArtwork>['artwork']>

@@ -15,6 +15,7 @@ export type Frame = Sample & {
 
 export interface Player {
   sound?: Track
+  ready?(x: number): boolean
   draw(frame: Frame): void
   sleep?(): void
   dispose?(): void

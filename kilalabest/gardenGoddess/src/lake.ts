@@ -140,5 +140,5 @@ export function createLake(renderer: WebGLRenderer, art: Art, view: Vector2, wav
     return true
   }
 
-  return { render, hands, ripple, resize, bottle }
+  return { render, hands, ripple, resize, bottle, camera, passes: [water, world, returnLight] }
 }

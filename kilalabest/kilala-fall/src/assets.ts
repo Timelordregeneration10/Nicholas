@@ -1,46 +1,47 @@
 import { MirroredRepeatWrapping, Texture } from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { loadActor } from '../../story/actor'
 import { loadCrystal } from '../../story/props'
 import bottle from '../../story/art/flask.glb?url'
-import model from './art/kilala.glb?url'
-import dawn from './art/dawn.webp'
-import eye from './art/eye.webp'
-import vapor from './art/vapor.webp'
-import eden from '@garden/art/eden.webp'
-import marble from '@garden/art/marble.webp'
-import arcade from '@garden/art/arcade.webp'
-import roses from '@garden/art/roses.webp'
-import wisteria from '@garden/art/wisteria.webp'
-import sylph from '@garden/art/sylph.webp'
+import dawn from './art/dawn.webp?scene'
+import eye from './art/eye.webp?scene'
+import vapor from './art/vapor.webp?scene'
+import eden from '@garden/art/eden.webp?scene'
+import marble from '@garden/art/marble.webp?scene'
+import arcade from '@garden/art/arcade.webp?scene'
+import roses from '@garden/art/roses.webp?scene'
+import wisteria from '@garden/art/wisteria.webp?scene'
+import sylph from '@garden/art/sylph.webp?scene'
 
-const sources = { dawn, eye, vapor, eden, marble, arcade, roses, wisteria, sylph }
-export type Paintings = Record<keyof typeof sources, Texture>
+const sky = { dawn, eye, vapor, sylph }
+const approach = { arcade, eden, marble, roses, wisteria }
+export type Paintings = Record<keyof typeof sky | keyof typeof approach, Texture>
 
-export async function loadKilala() {
-  const gltf = await new GLTFLoader().loadAsync(model)
-  return gltf.scene
+async function fill(art: Paintings, sources: Partial<Record<keyof Paintings, string>>) {
+  await Promise.all(Object.entries(sources).map(async ([name, url]) => {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const texture = art[name as keyof Paintings]
+    texture.image = image
+    texture.needsUpdate = true
+  }))
 }
 
-export async function loadAssets(report: (progress: number) => void) {
+export async function loadAssets() {
   const art = {} as Paintings
-  const names = Object.keys(sources) as (keyof Paintings)[]
-  let count = 0
-  const advance = () => report(++count / (names.length + 1))
-  const textures = names.map(async name => {
-    const image = new Image()
-    image.src = sources[name]
-    await image.decode()
-    const texture = new Texture(image)
-    texture.needsUpdate = true
-    art[name] = texture
-    advance()
-  })
-  const [flask, actor] = await Promise.all([loadCrystal(bottle), loadKilala().then(scene => {
-    advance()
-    return scene
-  }), ...textures])
+  for (const name of Object.keys({ ...sky, ...approach }) as (keyof Paintings)[]) {
+    art[name] = new Texture()
+  }
   art.marble.wrapT = MirroredRepeatWrapping
-  return { art, actor, flask }
+  const [actor] = await Promise.all([loadActor(), fill(art, sky)])
+  return { actor, art }
+}
+
+// The arches, flask and flower beds first appear well after the clouds.
+export async function loadLanding(art: Paintings) {
+  const [flask] = await Promise.all([loadCrystal(bottle), fill(art, approach)])
+  const textures = (Object.keys(approach) as (keyof typeof approach)[]).map(name => art[name])
+  return { flask, textures }
 }
 
 export type Assets = Awaited<ReturnType<typeof loadAssets>>

@@ -8,6 +8,7 @@ export function smooth(a: number, b: number, value: number) {
 export const turns = [[.27, .365], [.386, .481], [.502, .597]] as const
 
 export const closingStart = .625
+export const actorStart = .679
 const gestureStart = .817
 const closed = .931
 
@@ -28,7 +29,7 @@ export function timeline(t: number, aspect: number) {
   return {
     t, pages, narrow, close, reveal, gesture, magic, height, pull,
     white: 1 - smooth(.003, .095, t),
-    actor: smooth(.679, .736, t),
+    actor: smooth(actorStart, .736, t),
     lettering: smooth(.914, .989, t),
     spineX: mix(-.14, -.109, reveal),
     spineY: mix(1.12, 1.141, reveal),

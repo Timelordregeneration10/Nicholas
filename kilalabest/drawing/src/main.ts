@@ -1,22 +1,33 @@
 import { PerspectiveCamera, Scene, Vector2, WebGLRenderer, type Texture } from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import modelUrl from '../../kilala-fall/src/art/kilala.glb?url'
+import { loadActor } from '../../story/actor'
 import { viewer } from './viewer'
 import { createBook } from './book'
 import { createLighting, createPerformer } from './character/performer'
 import { createFocus } from './focus'
 import { ambience } from './motion'
-import { loadPrints } from './prints'
+import { loadPrints, paintings } from './prints'
+import opening from './art/content.webp?scene'
+import cover from './art/cover.webp?scene'
+import dawn from '../../kilala-fall/src/art/dawn.webp?scene'
 import { magicPainter, skyPainter } from './sky'
-import { mix, timeline } from './timeline'
+import { actorStart, mix, timeline, turns } from './timeline'
 import { mount, type Frame, type Player } from '../../story/layer'
-import { nextFrame } from '../../story/prewarm'
+import { nextFrame, task } from '../../story/prewarm'
+import { between, stops } from '../../story/timeline'
 import css from './style.css?inline'
 import markup from './view.html?raw'
+
+const pages = import.meta.glob<string>('../../public/maze/*.jpg', {
+  eager: true,
+  query: '?scene',
+  import: 'default',
+})
 
 export async function start(): Promise<Player> {
   const { root } = mount('book', markup, css)
   const originals = viewer(root)
+  const backdrop = root.querySelector<HTMLElement>('#sky')!
+  backdrop.style.backgroundImage = 'url("' + dawn + '")'
   const stage = root.querySelector<HTMLCanvasElement>('#stage')!
   if (!stage.getContext('webgl2', { alpha: true, antialias: true })) {
     return (await import('./paper')).paper(root, originals.locate)
@@ -26,7 +37,7 @@ export async function start(): Promise<Player> {
   const contact = root.querySelector<HTMLAnchorElement>('#contact')!
   const stars = root.querySelector<HTMLCanvasElement>('#stars')!.getContext('2d')!
   const light = root.querySelector<HTMLCanvasElement>('#light')!.getContext('2d')!
-  const drawSky = skyPainter(root.querySelector<HTMLElement>('#sky')!, stars)
+  const drawSky = skyPainter(backdrop, stars)
   const renderer = new WebGLRenderer({ canvas: stage, alpha: true, antialias: true })
   renderer.setClearColor(0, 0)
   renderer.autoClear = false
@@ -38,12 +49,19 @@ export async function start(): Promise<Player> {
   const drawMagic = magicPainter(light, contact, guide, label)
   const lighting = createLighting(view, guide)
   const scene = new Scene()
-  const [book, actor] = await Promise.all([loadBook(), loadActor()])
+  let disposed = false
+  let preparing = Promise.resolve()
+  const maze = paintings.slice(1).map(file => pages['../../public/' + file])
+  const prints = await loadPrints({ opening, cover, maze }, upload, () => disposed)
+  const book = createBook(prints, lighting.projection)
+  scene.add(book.root)
+  await renderer.compileAsync(scene, camera)
   const lens = .5 / Math.tan(camera.fov * Math.PI / 360)
   let previous = -1
   let width = 0
   let height = 0
   const maxPixels = 2_700_000
+  const performer = task(prepareActor())
 
   function draw({ book: progress, time, reduced, resized }: Frame) {
     const w = stage.clientWidth
@@ -89,6 +107,7 @@ export async function start(): Promise<Player> {
     camera.updateMatrixWorld()
     renderer.clear()
     if (s.actor > 0) {
+      const actor = performer()!
       const { source, anchor } = actor.pose(s, book.root, motion)
       source.project(camera)
       anchor.project(camera)
@@ -110,43 +129,55 @@ export async function start(): Promise<Player> {
     await nextFrame()
   }
 
-  async function loadBook() {
-    const volume = createBook(await loadPrints(upload), lighting.projection)
-    scene.add(volume.root)
-    await renderer.compileAsync(scene, camera)
-    return volume
+  async function prepareActor() {
+    const model = await loadActor()
+    if (disposed) {
+      return
+    }
+    const actor = createPerformer(model, lighting.lights)
+    preparing = focus.prepare(actor.pivot, camera)
+    await preparing
+    // Rehearse the shadow, blurred and sharp passes while the stage is
+    // offscreen. A late model must never paint over an open spread.
+    if (!disposed && !width) {
+      renderer.setSize(144, 90, false)
+      renderer.getDrawingBufferSize(view)
+      const reveal = timeline(.71, view.x / view.y)
+      const still = ambience(0)
+      book.pose(reveal, still)
+      actor.pose(reveal, book.root, still)
+      camera.position.set(0, 1.2, 2)
+      lighting.cast(renderer, actor.pivot)
+      renderer.setRenderTarget(null)
+      for (const amount of [reveal.actor, 1]) {
+        await nextFrame()
+        if (disposed || width) {
+          return actor
+        }
+        focus.render(actor.pivot, camera, amount)
+      }
+      renderer.render(scene, camera)
+    }
+    return actor
   }
 
-  async function loadActor() {
-    const model = await new GLTFLoader().loadAsync(modelUrl)
-    const performer = createPerformer(model.scene, lighting.lights)
-    await focus.prepare(performer.pivot, camera)
-    return performer
+  function release() {
+    renderer.dispose()
+    renderer.forceContextLoss()
   }
 
-  // Compiling shaders alone leaves the first skin, shadow map, depth of
-  // field and direct pass to the exact frame where the book closes. Exercise
-  // them offscreen, one pass per frame, before the white flash clears.
-  renderer.setSize(144, 90, false)
-  renderer.getDrawingBufferSize(view)
-  const reveal = timeline(.71, view.x / view.y)
-  const still = ambience(0)
-  book.pose(reveal, still)
-  actor.pose(reveal, book.root, still)
-  camera.position.set(0, 1.2, 2)
-  lighting.cast(renderer, actor.pivot)
-  renderer.setRenderTarget(null)
-  await nextFrame()
-  focus.render(actor.pivot, camera, reveal.actor)
-  await nextFrame()
-  focus.render(actor.pivot, camera, 1)
-  await nextFrame()
-  renderer.render(scene, camera)
   return {
     draw,
+    ready(x) {
+      const progress = between(x, stops.book, stops.contact)
+      const visible = turns.every(([start], i) => progress <= start || prints.spreads[i]())
+      return visible && (progress <= actorStart || (!!prints.coverReady() && !!performer()))
+    },
     dispose() {
-      renderer.dispose()
-      renderer.forceContextLoss()
+      disposed = true
+      // Three polls its program cache until compileAsync settles. A quick
+      // chapter jump must not clear it underneath a pending compilation.
+      preparing.then(release, release)
     },
   }
 }

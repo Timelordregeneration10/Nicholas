@@ -22,7 +22,8 @@ void main() {
   vec2 p = (screen - center) * viewport / span;
   vec2 uv = vec2(.47, .49) + p * vec2(.55, .978) + pointer * vec2(-.045, .038);
   uv.x -= .15 * turn;
-  float focus = max(2.25 + .5 * turn, log2(960. / span));
+  // The half-size preview already starts one mip down from the gallery image.
+  float focus = max(2.25 + .5 * turn, log2(960. / span)) - 1.;
   vec2 stepUV = vec2(.00185, .0033);
   vec3 room = textureLod(artwork, uv, focus).rgb * .4;
   room += textureLod(artwork, uv + stepUV, focus).rgb * .15;

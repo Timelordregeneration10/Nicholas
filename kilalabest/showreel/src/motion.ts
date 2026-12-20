@@ -161,6 +161,10 @@ export interface Plate {
   hover: Hover
 }
 
+export function cardOpacity(distance: number) {
+  return clamp(1.09 - 0.57 * distance)
+}
+
 export function cardPose(frame: Frame, index: number, hover: Hover): Plate {
   const { width, height, pointer, time, journey } = frame
   const { selected, sink, dive } = journey
@@ -190,7 +194,7 @@ export function cardPose(frame: Frame, index: number, hover: Hover): Plate {
     yaw: angle * 180 / Math.PI - 3 - hover.x * 4 + aside * sign * 24,
     focal: unit * 2.25,
   }
-  const alpha = clamp(1.09 - 0.57 * distance)
+  const alpha = cardOpacity(distance)
     * (1 - aside) * (1 - surface) * (1 - ramp(sink, 0.28, 0.74))
   const card = { pose, alpha, lettering: alpha, pass: 0, reveal: 0, bend: 0, distance, hover }
   return index === selected ? flyIn(frame, card) : card

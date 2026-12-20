@@ -2,7 +2,7 @@ import {
   BatchedMesh, BufferGeometry, Float32BufferAttribute, Object3D, ShaderMaterial, Vector2,
 } from 'three'
 import { ramp, random, type Point } from '../math'
-import type { Assets } from '../scene/assets'
+import type { FloorAssets } from '../scene/assets'
 import { type Cell, liftStart, masonry, outline, socketAt, stonePose } from './stones'
 import shared from '../scene/light.glsl?raw'
 import stone from './stone.glsl?raw'
@@ -60,7 +60,7 @@ function cutStone(cell: Cell) {
   return geometry
 }
 
-export function createPrisms(assets: Assets, aspect: number) {
+export function createPrisms(assets: FloorAssets, aspect: number) {
   const { cells, diameter } = masonry(aspect)
   const model = new Object3D()
   const sun = new Vector2()

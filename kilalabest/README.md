@@ -41,6 +41,25 @@ npm run preview
 
 把整个 `dist/` 目录放到 HTTP 静态服务器即可。资源使用相对路径，支持部署到子目录。作品和番剧详情使用哈希链接，例如 `#/work/bloom` 和 `#anime/21355`。
 
+## 加载与资源维护
+
+测速时用 `npm run build` 和 `npm run preview`。开发服务与正式包都拆分绮罗罗模型，其他模型压缩与弱网贴图生成仅在正式构建中启用。静态服务器直接提供带哈希的 `.bin` 和 WebP 文件即可。
+
+- `tools/model-assets.ts` 对顶点数据做高精度量化、差分与 gzip 压缩。`story/model.ts` 缓存下载的数据，每幕单独创建骨骼。三幕共用 `kilala.glb` 的上半身，片头额外加载 `kirara.glb` 中握持烤肉的手臂与道具。坠落和画册补齐全身。替换模型后请检查材质分组、关节顺序和手臂衔接。
+- `story/network.ts` 用首屏同源资源的实际下载量和耗时估算网速，排除缓存命中，样本不足时参考浏览器的网速提示。低于约 200 KB/s 或开启节省流量时，`?scene` 导入使用 `tools/scene-assets.ts` 生成的小尺寸贴图和精简点云。同一次浏览固定使用同一档，跨场景共享贴图。
+- `story/main.ts` 的 `preloadAt` 和 `compactPreload` 分别控制两档预取时机。片头播放时准备坠落，个人介绍卡片在模型就绪前可用分镜预览。每个场景用 `ready(x)` 检查当前镜头需要的资源，画册按跨页顺序准备。浏览器提供 `saveData` 节流信号时，仅在进入章节时启动该章。
+- 复测慢网时，新开浏览器上下文，启用 WebGL，设置 800 kbps 下载、100 ms 延迟。保留缓存以便同一次浏览中复用资源。分别观察片头开始、首页可操作、点击坠落及各幕交接时的等待。
+
+替换原画时请同步更新下列 WebP 预览。图册查看器仍使用原图。
+
+| 原图 | 预览 | 尺寸 |
+| --- | --- | --- |
+| `kilala-intro/src/art/clubroom.webp` | 同目录的 `clubroom-preview.webp` | 836 × 470 |
+| `public/content.jpg` | `drawing/src/art/content.webp` | 1916 × 2676 |
+| `public/cover.jpg` | `drawing/src/art/cover.webp` | 1100 × 1540 |
+
+片头字体使用 `kilala-intro/src/art/*-latin.woff2`，保留了原字体文件。若新增其他文字系统或斜体样式，可从原字体重新导出所需字形和字轴。
+
 ## 编辑入口
 
 | 内容 | 位置 |
@@ -71,4 +90,4 @@ npm run preview
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P "$PWD/tools/model_anchor.py"
 ```
 
-玻璃、高光和宝石切面由 `story/shaders/` 中的着色器绘制。第一人称手部与瓶身位于 `lakeGoddess/public/scene/flask.png`，无 WebGL 的横竖屏分镜位于 `public/stills/`。
+玻璃、高光和宝石切面由 `story/shaders/` 中的着色器绘制。第一人称手部与瓶身位于 `lakeGoddess/public/scene/flask.webp`，无 WebGL 的横竖屏分镜位于 `public/stills/`。

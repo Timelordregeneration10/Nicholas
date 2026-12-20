@@ -14,7 +14,7 @@ export async function paper(root: ShadowRoot, locate: ReturnType<typeof viewer>[
   let previous = -1
   return {
     draw({ book, resized }) {
-      const images = frames()
+      const images = frames.current()
       if (previous === book && !resized && displayed === images) {
         return
       }

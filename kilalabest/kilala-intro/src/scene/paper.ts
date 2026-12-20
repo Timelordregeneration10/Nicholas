@@ -8,6 +8,7 @@ import patternUrl from '../art/pattern.webp'
 
 async function load(url: string) {
   const image = new Image()
+  image.crossOrigin = 'anonymous'
   image.src = url
   await image.decode()
   return image

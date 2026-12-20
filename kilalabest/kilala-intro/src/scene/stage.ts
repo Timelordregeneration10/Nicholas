@@ -10,7 +10,7 @@ import roomFragment from '../shaders/room.frag?raw'
 import finishFragment from '../shaders/finish.frag?raw'
 import type { Artwork } from './assets'
 import { ART_FOV, FACE_DEPTH, PANEL_HEIGHT, PANEL_WIDTH, fullWidth } from './dimensions'
-import { createPrinting } from './printing'
+import type { createPrinting } from './printing'
 import { createPortrait } from './portrait'
 
 const MASK_FOV = 32
@@ -53,15 +53,18 @@ function layer(fragmentShader: string, uniforms: Record<string, IUniform>, trans
   return mesh
 }
 
-export function createStage(renderer: WebGLRenderer, art: Artwork) {
-  renderer.autoClear = false
-  renderer.setClearColor(0, 0)
+export function sizeRenderer(renderer: WebGLRenderer, width: number, height: number) {
+  const maxPixels = 4_000_000
+  renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_DPR, Math.sqrt(maxPixels / (width * height))))
+  renderer.setSize(width, height, false)
+}
+
+export function createStage(renderer: WebGLRenderer, art: Artwork, print: ReturnType<typeof createPrinting>) {
   const masks = new PerspectiveCamera(MASK_FOV, 1, 0.01, 100)
   const camera = new PerspectiveCamera(ART_FOV, 1, 0.04, 100)
   camera.layers.enable(1)
-  const print = createPrinting(art)
   const view = new Vector2()
-  const portrait = createPortrait(art.portrait, view)
+  const portrait = createPortrait(art.portrait, art.prop, view)
   const windowMask = panel(art, 'portrait')
   const lighting = {
     viewport: { value: print.viewport },
@@ -89,9 +92,7 @@ export function createStage(renderer: WebGLRenderer, art: Artwork) {
   function setSize(w: number, h: number) {
     width = w
     height = h
-    const maxPixels = 4_000_000
-    renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_DPR, Math.sqrt(maxPixels / (w * h))))
-    renderer.setSize(width, height, false)
+    sizeRenderer(renderer, w, h)
     renderer.getDrawingBufferSize(view)
     print.viewport.set(width, height)
     lighting.stacked.value = isStacked(width, height)
@@ -204,5 +205,9 @@ export function createStage(renderer: WebGLRenderer, art: Artwork) {
     renderer.dispose()
   }
 
-  return { resize, draw, study, dispose, animated: true }
+  function compile() {
+    return renderer.compileAsync(portrait.root, camera)
+  }
+
+  return { resize, draw, study, compile, dispose, animated: true }
 }

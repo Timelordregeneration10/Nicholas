@@ -1,20 +1,23 @@
-import { BufferAttribute, BufferGeometry, Mesh, MirroredRepeatWrapping, RepeatWrapping, TextureLoader } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import {
+  BufferAttribute, BufferGeometry, ImageLoader, Mesh, MirroredRepeatWrapping, RepeatWrapping, Texture, TextureLoader,
+} from 'three'
+import { loadModel } from '../../../story/model'
+import { cardOpacity } from '../motion'
 import { works } from '../works'
 import mooring from '../art/anchor.glb?url'
 import jelly from '../art/jellyfish.glb?url'
-import cloud from '../art/flora.bin?url'
-import matcap from '../art/matcap.jpg'
-import glass from '../art/glass-normal.png'
-import grain from '../art/grain-normal.webp'
-import sand from '../art/sand.webp'
+import cloud from '../art/flora.bin?scene'
+import matcap from '../art/matcap.jpg?scene'
+import glass from '../art/glass-normal.png?scene'
+import grain from '../art/grain-normal.webp?scene'
+import sand from '../art/sand.webp?scene'
 import { skyTexture as space } from '../../../story/sky'
-import calendar from '../art/relic.webp'
-import tuff from '../art/tuff.webp'
-import shore from '../../../lakeGoddess/public/scene/skyline.webp'
+import calendar from '../art/relic.webp?scene'
+import tuff from '../art/tuff.webp?scene'
+import shore from '../../../lakeGoddess/public/scene/skyline.webp?scene'
 
 async function geometry(url: string) {
-  const { scene } = await new GLTFLoader().loadAsync(url)
+  const { scene } = await loadModel(url)
   const mesh = scene.children[0]
   if (!(mesh instanceof Mesh) || !(mesh.geometry instanceof BufferGeometry)) {
     throw new Error('模型缺少网格')
@@ -51,26 +54,43 @@ async function flowers() {
   return points
 }
 
-export async function loadAssets() {
+export async function loadAssets(entry: number) {
   const loader = new TextureLoader()
-  const [anchor, bell, flora, covers, maps] = await Promise.all([
-    new GLTFLoader().loadAsync(mooring),
+  const images = new ImageLoader()
+  const covers = works.map(() => new Texture())
+  async function cover(index: number) {
+    const texture = covers[index]
+    texture.image = await images.loadAsync(works[index].cover)
+    texture.needsUpdate = true
+    return texture
+  }
+  const indices = works.map((_, i) => i)
+  const visible = indices.filter(i => cardOpacity(Math.abs(i - entry)) > 0)
+  const [anchor, bell, flora, first, maps] = await Promise.all([
+    loadModel(mooring),
     geometry(jelly),
     flowers(),
-    Promise.all(works.map(item => loader.loadAsync(item.cover))),
-    Promise.all([matcap, glass, grain, sand, calendar, tuff, shore]
+    Promise.all(visible.map(cover)),
+    Promise.all([matcap, glass, grain, tuff, shore]
       .map(url => loader.loadAsync(url))),
   ])
-  const [metal, normal, grit, sediment, relic, rock, skyline] = maps
+  const [metal, normal, grit, rock, skyline] = maps
   for (const texture of [grit, normal]) {
     texture.wrapS = texture.wrapT = RepeatWrapping
   }
-  for (const texture of [sediment, rock]) {
-    texture.wrapS = texture.wrapT = MirroredRepeatWrapping
-  }
+  rock.wrapS = rock.wrapT = MirroredRepeatWrapping
   return {
-    anchor: anchor.scene, bell, flora, covers, metal, normal, grit, sediment, space, relic, rock, skyline,
+    anchor: anchor.scene, bell, flora, covers, first, metal, normal, grit, rock, skyline,
+    remaining: () => Promise.all(indices.filter(i => !visible.includes(i)).map(cover)),
   }
 }
 
+export async function loadFloor() {
+  const loader = new TextureLoader()
+  const [sediment, relic] = await Promise.all([loader.loadAsync(sand), loader.loadAsync(calendar)])
+  sediment.wrapS = sediment.wrapT = MirroredRepeatWrapping
+  return { sediment, space, relic }
+}
+
 export type Assets = Awaited<ReturnType<typeof loadAssets>>
+export type FloorAssets = Assets & Awaited<ReturnType<typeof loadFloor>>

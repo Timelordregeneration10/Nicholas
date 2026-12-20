@@ -78,7 +78,7 @@ export function createBook(
   const front = board(1, paper)
   const closure = { value: 0 }
   const cover = new Mesh(new PlaneGeometry(.202, .294), new ShaderMaterial({
-    uniforms: { drawing: { value: jacket }, closure, ...shadow },
+    uniforms: { drawing: jacket, closure, ...shadow },
     vertexShader: `
       uniform mat4 uLightMatrix;
       varying vec4 vShadow;
@@ -107,8 +107,8 @@ export function createBook(
   const count = faces.length / 2
   const leaves = Array.from({ length: count + 1 }, (_, i) => {
     const uniforms = {
-      recto: { value: faces[Math.max(0, i * 2 - 1)] },
-      verso: { value: faces[Math.min(i * 2, faces.length - 1)] },
+      recto: faces[Math.max(0, i * 2 - 1)],
+      verso: faces[Math.min(i * 2, faces.length - 1)],
       angle: { value: 0 }, bend: { value: 0 }, arch: { value: 0 },
       layer: { value: .006 - .012 * i / count }, shade: { value: 0 },
       sweep: { value: 0 }, close: { value: 0 },

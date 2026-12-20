@@ -44,13 +44,14 @@ export function gate(scene: Scene, painting: Texture, shared: Uniforms, entrance
       }
     `,
   })
-  const width = height * painting.image.width / painting.image.height
-  const arch = new Mesh(new PlaneGeometry(width, height), material)
+  const arch = new Mesh(new PlaneGeometry(height, height), material)
   arch.position.set(0, height * .5 - .03, -distance)
   arch.renderOrder = 1
   scene.add(arch)
   return (travel: number, aspect: number) => {
     arch.visible = travel < distance && distance - travel < far
-    arch.scale.x = entrance ? entryWidth(aspect) : 1
+    // The gate geometry can compile while the painting is still in flight.
+    const image = painting.image
+    arch.scale.x = image.width / image.height * (entrance ? entryWidth(aspect) : 1)
   }
 }

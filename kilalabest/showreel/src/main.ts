@@ -25,7 +25,12 @@ function go(position: number) {
   seek(position === journey.floor ? stops.floor : stops.works + position * stride)
 }
 
-export async function start(): Promise<Player> {
+// A history jump can open a detail immediately, ahead of the scrollbar.
+function galleryPosition(x: number) {
+  return journey.inProject ? journey.position : (x - stops.works) / stride
+}
+
+export async function start(x = stops.works): Promise<Player> {
   const bed = new SandBed(innerWidth / innerHeight)
   const pointer = new Pointer()
   const ui = createInterface({
@@ -38,10 +43,11 @@ export async function start(): Promise<Player> {
   const sound = soundControl()
   fullscreenControl()
   const canvas = el<HTMLCanvasElement>('#world')
-  const world = await createWorld(canvas, bed).catch(error => {
+  const entry = clamp(galleryPosition(x), 0, journey.last)
+  const world = await createWorld(canvas, bed, entry).catch(error => {
     console.warn('使用平面预览', error)
     body.classList.add('flat')
-    return flatWorld(canvas, bed)
+    return flatWorld(canvas, bed, entry)
   })
   let sweep = -1
   let uncovered = false
@@ -109,6 +115,9 @@ export async function start(): Promise<Player> {
   return {
     step,
     sound: sound.setEnabled,
+    ready(x) {
+      return world.ready(galleryPosition(x), journey.last)
+    },
     draw({ x, destination, time, dt, reduced, resized }) {
       if (resized) {
         bed.resize(innerWidth / innerHeight)

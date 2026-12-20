@@ -82,7 +82,7 @@ export function createGarden(art: Paintings, view: Vector2, noise: Texture) {
   shadow.position.set(0, .004, threshold - medallion)
   garden.add(shadow)
 
-  return (renderer: WebGLRenderer, camera: PerspectiveCamera, s: Shot) => {
+  function render(renderer: WebGLRenderer, camera: PerspectiveCamera, s: Shot) {
     // Align the paved path and beds with the garden, then restore the
     // camera before rendering the performer, whose origin is the medallion.
     const z = camera.position.z
@@ -102,4 +102,5 @@ export function createGarden(art: Paintings, view: Vector2, noise: Texture) {
     renderer.render(garden, camera)
     camera.position.z = z
   }
+  return { render, passes: [vista, garden] }
 }

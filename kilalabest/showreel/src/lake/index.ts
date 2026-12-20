@@ -5,7 +5,7 @@ import {
 import { clamp, ramp } from '../math'
 import type { Frame } from '../motion'
 import type { Pointer } from '../pointer'
-import type { Assets } from '../scene/assets'
+import type { FloorAssets } from '../scene/assets'
 import { centreZ, span } from '../scene/camera'
 import light from '../scene/light.glsl?raw'
 import { createCaustics } from './caustics'
@@ -17,7 +17,13 @@ import { createSuspension } from './cloud'
 import sandShader from './sand.glsl?raw'
 import spaceShader from './space.glsl?raw'
 
-export function createLake(assets: Assets, bed: SandBed) {
+// The farthest visible silt is 29 m away, outside the horizontal
+// gallery frustum until the viewer approaches the final work.
+export function floorVisible(position: number, last: number) {
+  return position > last - 2.7
+}
+
+export function createLake(assets: FloorAssets, bed: SandBed) {
   const floor = new Group()
   floor.name = 'Lake bed'
   // One local XY unit spans a viewport height at the end of the dive.
@@ -95,9 +101,7 @@ export function createLake(assets: Assets, bed: SandBed) {
     const { time, height, width, journey, reduced } = frame
     const aspect = width / height
     floor.position.set(0, floorY, centreZ)
-    // The farthest visible silt is 29 m away, outside the horizontal
-    // gallery frustum until the viewer approaches the final work.
-    floor.visible = journey.position > journey.last - 2.7
+    floor.visible = floorVisible(journey.position, journey.last)
     if (!floor.visible) {
       return
     }

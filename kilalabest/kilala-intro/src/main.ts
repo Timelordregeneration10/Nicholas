@@ -5,7 +5,8 @@ import {
 } from './motion'
 import { loadArtwork } from './scene/assets'
 import type { createPaperStage } from './scene/paper'
-import { createStage } from './scene/stage'
+import { createPrinting } from './scene/printing'
+import { createStage, sizeRenderer } from './scene/stage'
 import { effect, initSound, suspendAudio, updateSound } from './sound'
 import { initStudy } from './study'
 import { display, element, fail, resetIntro, updateLoader } from './ui'
@@ -15,7 +16,8 @@ const card = element('#character')
 const story = element('#story')
 const thumb = element('.scroll-thumb')
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
-const BOOT_MIN = 1.36
+const REPLAY_LEAD = 1.36
+const PRINT_LEAD = 2.4
 const POINTER_RESPONSE = 3
 const SCROLL_RESPONSE = 9
 
@@ -23,6 +25,7 @@ let start = performance.now() / 1000
 const pointer = { x: 0, y: 0 }
 const target = { x: 0, y: 0 }
 let stage: ReturnType<typeof createStage> | Awaited<ReturnType<typeof createPaperStage>> | undefined
+let drawPrint: ((time: number) => void) | undefined
 let measured = 0
 let begins = Infinity
 let lastTime = start
@@ -99,7 +102,7 @@ function pause(value: boolean) {
 function replay() {
   resetIntro()
   start = clock()
-  begins = start + BOOT_MIN
+  begins = start + REPLAY_LEAD
   skipRequested = false
   time = -1
   readingUntil = 0
@@ -146,6 +149,14 @@ function render(timestamp: number) {
   const dt = Math.min(.1, Math.max(0, now - lastTime))
   lastTime = now
   const previous = time
+  if (!stage && drawPrint && !skipRequested && begins === Infinity) {
+    // Only borrow the opening when the remaining transfer is likely to
+    // fit before the portrait turns. On slower links keep showing progress.
+    const elapsed = now - start
+    if (measured * (elapsed + PRINT_LEAD) >= elapsed) {
+      begins = now
+    }
+  }
   if (stage && (skipRequested || (scrollY > 0 && time < TITLE_AT))) {
     begins = now - OPENING_END
     skipRequested = false
@@ -161,6 +172,10 @@ function render(timestamp: number) {
     updateLoader(shown, elapsed, range(time, 0.1, 0.27))
   }
   if (!stage || time < 0) {
+    if (time >= 0) {
+      drawPrint?.(time)
+      updateSound(time, false)
+    }
     requestFrame()
     return
   }
@@ -214,18 +229,41 @@ async function startStory() {
     measured = value
   }
   if (context) {
+    const { plates, artwork } = loadArtwork(report)
     const renderer = new WebGLRenderer({ canvas, context, alpha: true })
-    stage = createStage(renderer, await loadArtwork(report))
+    renderer.autoClear = false
+    renderer.setClearColor(0, 0)
+    const printing = plates.then(([pattern, logo]) => {
+      const paper = createPrinting(pattern, logo)
+      drawPrint = seconds => {
+        if (paper.viewport.x !== innerWidth || paper.viewport.y !== innerHeight) {
+          sizeRenderer(renderer, innerWidth, innerHeight)
+          paper.viewport.set(innerWidth, innerHeight)
+        }
+        renderer.clear()
+        paper.background(renderer, opening(Math.min(seconds, PRINT_LEAD)))
+      }
+      return paper
+    })
+    const [art, print] = await Promise.all([artwork, printing])
+    const portrait = createStage(renderer, art, print)
+    if (!skipRequested) {
+      await portrait.compile()
+    }
+    stage = portrait
+    drawPrint = undefined
   } else {
     const { createPaperStage } = await import('./scene/paper')
     stage = await createPaperStage(canvas, report)
   }
   layout()
-  // Compile both stencil passes before revealing anything underneath the loader.
-  stage.draw(opening(4.8), transition(0.85), pointer)
-  stage.draw(opening(0), transition(0), pointer)
+  // Warm the portrait without replacing a partially printed frame.
+  if (!skipRequested) {
+    stage.draw(opening(4.8), transition(0.85), pointer)
+    stage.draw(opening(Math.max(0, Math.min(time, PRINT_LEAD))), transition(0), pointer)
+  }
   measured = 1
-  begins = Math.max(start + BOOT_MIN, clock() + 0.3)
+  begins = begins === Infinity ? clock() : Math.max(begins, clock() - PRINT_LEAD)
   initInteraction()
   requestFrame()
   if (location.hash === '#portrait') {

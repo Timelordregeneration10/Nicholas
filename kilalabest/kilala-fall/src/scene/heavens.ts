@@ -10,6 +10,8 @@ import { randomSequence, smooth, windowed } from '../timeline'
 import archFragment from '../shaders/arch.frag.glsl?raw'
 import skyFragment from '../shaders/heavens.frag.glsl?raw'
 
+export const firstArch = 15.98
+
 // The motion of a backdrop is expressed in camera space. Individual clouds
 // and each successive arch are at different depths and have real parallax.
 function paintedPlane(art: Texture, arch: boolean) {
@@ -75,11 +77,9 @@ export function heavens(art: Paintings, noise: Texture) {
     mesh.rotation.set(random() * .41 - .18, random() * .58 - .28, a + Math.PI / 2)
     return { mesh, a, r, z: 6 + i * 1.09 + random() * .39 }
   })
-  const gateAspect = art.arcade.image.width / art.arcade.image.height
   const gates = Array.from({ length: 6 }, (_, i) => {
     const mesh = paintedPlane(art.arcade, true)
     mesh.renderOrder = -9 + i
-    mesh.scale.set(archHeight * gateAspect, archHeight, 1)
     group.add(mesh)
     return mesh
   })
@@ -108,12 +108,14 @@ export function heavens(art: Paintings, noise: Texture) {
     }
     gates.forEach((mesh, i) => {
       const d = gateDepth - i * 4.45
-      mesh.visible = t > 15.98 && d > 0 && d < 33
+      mesh.visible = t > firstArch && d > 0 && d < 33
       if (mesh.visible) {
+        const { width, height } = art.arcade.image
+        mesh.scale.set(archHeight * width / height, archHeight, 1)
         mesh.position.set(0, archHeight * .045, -d)
         mesh.rotation.z = i * .157 * Math.sin(t * .92 - i * .74)
         mesh.material.uniforms.uTime.value = clock
-        mesh.material.uniforms.uOpacity.value = windowed(d, .12, 1, 20, 33) * smooth(15.98, 17.28, t)
+        mesh.material.uniforms.uOpacity.value = windowed(d, .12, 1, 20, 33) * smooth(firstArch, 17.28, t)
       }
     })
   }

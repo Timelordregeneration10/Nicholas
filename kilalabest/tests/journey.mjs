@@ -23,6 +23,56 @@ function observe(page) {
   })
 }
 
+// Hold specific downloads instead of relying on timing thresholds that
+// depend on the test machine. Earlier shots must still be interactive.
+async function coldVisit() {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  observe(page)
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
+  })
+  async function hold(pattern) {
+    let release
+    const pending = new Promise(resolve => { release = resolve })
+    await page.route(pattern, async route => {
+      await pending
+      await route.continue()
+    })
+    return release
+  }
+  const releaseRig = await hold('**/kilala-rest-*.bin')
+  const releaseFlowers = await hold('**/roses-*.webp')
+  const at = x => page.waitForFunction(value =>
+    Number(document.body.dataset.position) === value && document.getElementById('waiting').hidden, x)
+  try {
+    await page.goto(origin, { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('html:not(.loading)')
+    await page.keyboard.press('ArrowDown')
+    await at(1.1)
+    await page.locator('#fall img').waitFor()
+    await page.locator('#fall #enter').click()
+    await page.locator('#waiting').waitFor()
+    releaseRig()
+    await at(2.8)
+    await page.locator('#fall img').waitFor({ state: 'hidden' })
+    await page.evaluate(() => scrollTo(0, innerHeight * 5))
+    await at(5)
+    releaseFlowers()
+    await page.evaluate(() => scrollTo(0, innerHeight * 9))
+    await at(9)
+    const textures = await page.evaluate(() => performance.getEntriesByType('resource')
+      .map(entry => entry.name).filter(url => /\/(dawn|roses)-[\w-]+\.webp$/.test(url)))
+    assert.equal(textures.length, 2)
+    assert.ok(textures.every(url => url.includes('-lite-')))
+    assert.deepEqual(errors, [])
+    console.log('Profile and freefall remain usable while later assets are pending')
+  } finally {
+    releaseRig()
+    releaseFlowers()
+    await page.close()
+  }
+}
+
 async function visit(width, height, mobile) {
   const page = await browser.newPage({
     viewport: { width, height }, reducedMotion: 'reduce', isMobile: mobile, hasTouch: mobile,
@@ -162,7 +212,10 @@ async function visit(width, height, mobile) {
     await contact.click({ trial: true })
     assert.equal(await contact.getAttribute('href'), 'mailto:3497049745@qq.com')
     const assets = await page.evaluate(() => performance.getEntriesByType('resource').map(r => r.name))
-    assert.ok(assets.some(name => /\/anchor-[\w-]+\.glb$/.test(name)))
+    assert.ok(assets.some(name => /\/anchor-[\w-]+\.bin$/.test(name)))
+    assert.equal(assets.filter(name => /\/kilala-upper-[\w-]+\.bin$/.test(name)).length, 1)
+    assert.equal(assets.filter(name => /\/kilala-rest-[\w-]+\.bin$/.test(name)).length, 1)
+    assert.equal(assets.filter(name => /\/kirara-prop-[\w-]+\.bin$/.test(name)).length, 1)
     assert.equal(assets.some(name => /\/(spine|bone-color|bone-mro)-/.test(name)), false)
     for (let i = 1; i <= 6; i++) {
       assert.ok(assets.includes(origin + '/maze/' + i + '.jpg'))
@@ -419,6 +472,7 @@ async function linkedVisit() {
 try {
   const options = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }
   browser = await chromium.launch(options)
+  await coldVisit()
   await visit(1280, 800, false)
   await visit(390, 844, true)
   await linkedVisit()

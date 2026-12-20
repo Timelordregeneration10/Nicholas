@@ -1,20 +1,33 @@
 import { mount, seek, type Player } from '../../story/layer'
-import { stops } from '../../story/timeline'
+import { task } from '../../story/prewarm'
+import { descent, stops } from '../../story/timeline'
 import { crossThreshold } from './arrival'
 import { transition } from '../../kilala-intro/src/motion'
 import { loadAssets } from './assets'
+import tall from '../../public/stills/tall-0.jpg?scene'
+import wide from '../../public/stills/wide-0.jpg?scene'
 import { stage } from './scene/stage'
 import { shot } from './shot'
 import { Soundtrack } from './music'
 import { Playhead } from './timeline'
 
-export async function start(): Promise<Player> {
+async function prepare(canvas: HTMLCanvasElement) {
+  const scene = canvas.getContext('webgl2', { alpha: true, powerPreference: 'high-performance' })
+    ? stage(canvas, await loadAssets())
+    : await (await import('./paper')).paper(canvas)
+  await scene.warmup()
+  return scene
+}
+
+export function start(): Player {
   const { root, host } = mount('fall', `
     <canvas aria-label="绮罗罗穿过云海，坠入花庭"></canvas>
+    <img alt="" />
     <button id="enter" type="button"><span>Fall into Bloom ↓</span></button>
     <button id="sound" aria-label="开启声音" aria-pressed="false">♫</button>
   `, `
     canvas { display: block; width: 100vw; height: 100dvh; object-fit: cover; }
+    img { position: absolute; object-fit: cover; background: #071449; }
     button {
       position: absolute;
       top: 22px;
@@ -37,14 +50,24 @@ export async function start(): Promise<Player> {
     #sound[aria-pressed="false"] { text-decoration: line-through; }
   `)
   const canvas = root.querySelector('canvas')!
-  const scene = canvas.getContext('webgl2', { alpha: true, powerPreference: 'high-performance' })
-    ? stage(canvas, await loadAssets(() => {}))
-    : await (await import('./paper')).paper(canvas)
+  const preview = root.querySelector('img')!
+  let card = document.getElementById('trailer')!.getBoundingClientRect()
+  preview.fetchPriority = 'high'
+  preview.src = card.width > card.height ? wide : tall
+  let disposed = false
+  let scene: Awaited<ReturnType<typeof prepare>> | undefined
+  const prepared = task(prepare(canvas).then(result => {
+    if (disposed) {
+      result.dispose()
+    } else {
+      scene = result
+    }
+    return true
+  }))
   const enter = root.querySelector<HTMLButtonElement>('#enter')!
   const button = root.querySelector<HTMLButtonElement>('#sound')!
   const soundtrack = new Soundtrack()
   const playhead = new Playhead()
-  let card = document.getElementById('trailer')!.getBoundingClientRect()
   enter.onclick = () => seek(stops.bloom)
   const directory = document.querySelector<HTMLDialogElement>('#directory')!
   function visibility() {
@@ -54,12 +77,19 @@ export async function start(): Promise<Player> {
   }
   document.addEventListener('visibilitychange', visibility)
   directory.addEventListener('toggle', visibility)
-  scene.warmup()
   return {
+    ready(x) {
+      // The card remains clickable on a cold scroll. Only playback needs
+      // the live rig, and the landing has a separate deadline.
+      if (!prepared() || !scene) {
+        return x < stops.bloom
+      }
+      return scene.ready(descent(x))
+    },
     draw({ x: position, expand, fall, follow, pointer, dt, time, reduced, resized, dx }) {
       if (resized) {
         card = document.getElementById('trailer')!.getBoundingClientRect()
-        scene.resize()
+        scene?.resize()
       }
       const { posterAngle } = transition(position)
       host.style.transformOrigin = [card.left + card.width / 2, card.top + card.height / 2]
@@ -79,6 +109,13 @@ export async function start(): Promise<Player> {
       enter.style.opacity = String(margin)
       enter.hidden = !margin
       button.hidden = expand < 1
+      if (!scene) {
+        preview.style.inset = `${card.top * margin}px auto auto ${card.left * margin}px`
+        preview.style.width = width + 'px'
+        preview.style.height = height + 'px'
+        return
+      }
+      preview.hidden = true
       playhead.seek(fall)
       if (dx) {
         playhead.play(dx)
@@ -107,7 +144,8 @@ export async function start(): Promise<Player> {
       document.removeEventListener('visibilitychange', visibility)
       directory.removeEventListener('toggle', visibility)
       soundtrack.dispose()
-      scene.dispose()
+      disposed = true
+      scene?.dispose()
     },
   }
 }

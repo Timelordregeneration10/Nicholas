@@ -1,22 +1,13 @@
 import {
   BufferAttribute, DataTexture, InstancedBufferAttribute, InstancedBufferGeometry,
   LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RepeatWrapping,
-  ShaderMaterial, Texture, type IUniform,
+  ShaderMaterial, type Texture, type IUniform,
 } from 'three'
-import type { Painting, Pictures } from './art'
+import type { Pictures } from './art'
 import { mix, randomSequence, smooth } from './motion'
 
 export type Art = Record<keyof Pictures, Texture>
 export type Uniforms = Record<string, IUniform<unknown>>
-
-export function textures(pictures: Pictures<Painting>): Art {
-  const entries = Object.entries(pictures).map(([name, image]) => {
-    const texture = new Texture(image)
-    texture.needsUpdate = true
-    return [name, texture]
-  })
-  return Object.fromEntries(entries) as Art
-}
 
 const screen = new PlaneGeometry(2, 2)
 const fullscreen = `

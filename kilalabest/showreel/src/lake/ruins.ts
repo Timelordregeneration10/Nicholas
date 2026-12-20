@@ -4,12 +4,12 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { clamp, random } from '../math'
 import { centreZ, span } from '../scene/camera'
-import type { Assets } from '../scene/assets'
+import type { FloorAssets } from '../scene/assets'
 import light from '../scene/light.glsl?raw'
 
 // The flukes rest on a partially buried ring. Two short piers behind it
 // give the eye a second depth cue during the dive.
-export function createRuins(assets: Assets) {
+export function createRuins(assets: FloorAssets) {
   const rand = random(15238)
   const foot = centreZ / span
   const group = new Group()

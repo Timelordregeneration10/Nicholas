@@ -1,9 +1,8 @@
 import {
   EqualStencilFunc, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry,
-  ShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget,
+  ShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget, type Texture,
 } from 'three'
 import { SPRITE_LAST, type Opening } from '../motion'
-import type { Artwork } from './assets'
 import { plateCell } from './dimensions'
 import screenVertex from '../shaders/screen.vert?raw'
 import letterpressFragment from '../shaders/letterpress.frag?raw'
@@ -11,7 +10,7 @@ import inkFragment from '../shaders/ink.frag?raw'
 
 const IMPRINT_SIZE = 512
 
-export function createPrinting(art: Artwork) {
+export function createPrinting(pattern: Texture, logo: Texture) {
   const camera = new OrthographicCamera()
   const geometry = new PlaneGeometry()
   const viewport = new Vector2()
@@ -29,8 +28,8 @@ export function createPrinting(art: Artwork) {
       vertexShader: screenVertex,
       fragmentShader: letterpressFragment,
       uniforms: {
-        sheet: { value: art.pattern },
-        letters: { value: art.logo },
+        sheet: { value: pattern },
+        letters: { value: logo },
         viewport: { value: viewport },
         cell: { value: cell },
         interval: { value: interval },
@@ -82,8 +81,8 @@ export function createPrinting(art: Artwork) {
     paper.material.dispose()
     black.material.dispose()
     white.material.dispose()
-    art.logo.dispose()
-    art.pattern.dispose()
+    logo.dispose()
+    pattern.dispose()
   }
 
   return { viewport, background, foreground, dispose }

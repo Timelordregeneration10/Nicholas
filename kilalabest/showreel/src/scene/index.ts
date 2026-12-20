@@ -1,13 +1,13 @@
 import {
   Camera, LinearFilter, Vector2, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
-import { prewarm } from '../../../story/prewarm'
+import { prewarm, task } from '../../../story/prewarm'
 import { clamp } from '../math'
-import { createLake } from '../lake'
+import { createLake, floorVisible } from '../lake'
 import type { SandBed } from '../lake/sand'
-import type { Frame, Plate } from '../motion'
+import { cardOpacity, type Frame, type Plate } from '../motion'
 import type { Pointer, Sample } from '../pointer'
-import { loadAssets } from './assets'
+import { loadAssets, loadFloor } from './assets'
 import { createDeck } from './deck'
 import { createSea } from './sea'
 import { screen } from './screen'
@@ -15,25 +15,37 @@ import light from './light.glsl?raw'
 import composite from './composite.glsl?raw'
 
 export interface World {
+  ready(position: number, last: number): boolean
   resize(): void
   draw(frame: Frame, plates: Plate[], pointer: Pointer, samples: Sample[]): void
 }
 
-export async function createWorld(canvas: HTMLCanvasElement, bed: SandBed): Promise<World> {
+export async function createWorld(canvas: HTMLCanvasElement, bed: SandBed, entry: number): Promise<World> {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, antialias: false, powerPreference: 'high-performance' })
   if (!gl) {
     throw new Error('WebGL 2 不可用')
   }
-  const assets = await loadAssets()
+  const assets = await loadAssets(entry)
   const renderer = new WebGLRenderer({ canvas, context: gl, alpha: true, premultipliedAlpha: false })
+  const cardsReady = task(assets.remaining().then(textures => {
+    prewarm(renderer, textures)
+    return true
+  }))
   const camera = new Camera()
   const view = new Vector2()
   const sea = createSea(assets)
   const back = new WebGLRenderTarget(1, 1)
   const front = new WebGLRenderTarget(1, 1, { depthBuffer: false })
   const deck = createDeck(assets, back.texture)
-  const lake = createLake(assets, bed)
-  sea.scene.add(lake.floor)
+  // Neither the silt nor its masonry is in view on the first cards.
+  // Fetch and build them while the gallery is already interactive.
+  let lake: ReturnType<typeof createLake> | undefined
+  const floorReady = task(loadFloor().then(maps => {
+    lake = createLake({ ...assets, ...maps }, bed)
+    sea.scene.add(lake.floor)
+    prewarm(renderer, [maps.sediment, maps.relic])
+    return true
+  }))
   const quarter = new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter })
   const blur = quarter.clone()
   const uniforms = {
@@ -115,7 +127,7 @@ export async function createWorld(canvas: HTMLCanvasElement, bed: SandBed): Prom
     // A single depth buffer contains the water, anchor, ruins, sand and
     // fragments. Only the glass portfolio needs the separate refraction pass.
     const pose = sea.update(frame, pointer.tip, pointer.presence, pointer.speed, view.y)
-    lake.update(renderer, frame, pointer, view, pose.floorY)
+    lake?.update(renderer, frame, pointer, view, pose.floorY)
     renderer.setRenderTarget(back)
     renderer.render(sea.scene, sea.camera)
     if (journey.sink < 0.96) {
@@ -134,10 +146,30 @@ export async function createWorld(canvas: HTMLCanvasElement, bed: SandBed): Prom
     renderer.render(resolve, camera)
   }
 
+  // Issue the program links during the lead-in, using the same output
+  // color spaces as the underwater passes and the final canvas.
+  renderer.setRenderTarget(back)
+  renderer.compile(sea.scene, sea.camera)
+  renderer.compile(deck.scene, camera)
+  renderer.compile(extract, camera)
+  renderer.compile(scatter, camera)
+  renderer.setRenderTarget(null)
+  renderer.compile(resolve, camera)
   resize()
   prewarm(renderer, [
     assets.skyline, assets.grit, assets.metal, assets.normal,
-    ...assets.covers, assets.sediment, assets.relic, assets.rock,
+    ...assets.first, assets.rock,
   ])
-  return { draw, resize }
+  return {
+    draw,
+    resize,
+    ready(position, last) {
+      const center = clamp(position, 0, last)
+      const missing = assets.covers.some((map, i) => !map.image && cardOpacity(Math.abs(i - center)) > 0)
+      if (missing && !cardsReady()) {
+        return false
+      }
+      return !floorVisible(position, last) || !!floorReady()
+    },
+  }
 }

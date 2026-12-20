@@ -22,7 +22,7 @@
 }
 
 #sky {
-  background: url('./art/dawn.webp') center / cover;
+  background: center / cover;
   transform: scaleX(-1);
   will-change: transform;
 }

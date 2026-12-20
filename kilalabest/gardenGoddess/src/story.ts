@@ -3,6 +3,7 @@ import { clamp, getShot, mix, smooth, type Motion } from '@lake/motion'
 export { clamp, mix, smooth, randomSequence, type Motion } from '@lake/motion'
 
 export const duration = 52
+export const lakeReveal = .648
 export const waterStart = .79
 export const release = { from: .763, to: .803 }
 export const entry = { distance: 5.4, height: 3.57, crossing: .087 }
@@ -121,7 +122,7 @@ export function compose(motion: Motion, aspect: number) {
   const turn = windowed(p, .397, .469, .488, .547)
   const bank = windowed(p, .651, .714, .733, .777)
   const lift = smooth(.67, .77, p)
-  const toLake = smooth(.648, .733, p)
+  const toLake = smooth(lakeReveal, .733, p)
   const lake = lakeShot(motion, aspect)
   const walk = distance * Math.PI / .79
   const sway = ambient * (1 - lift)
@@ -158,6 +159,7 @@ export function compose(motion: Motion, aspect: number) {
 export type Frame = ReturnType<typeof compose>
 
 export interface Stage {
+  ready(progress: number): boolean
   dispose?(): void
   resize(): void
   render(frame: Frame, dt: number): void

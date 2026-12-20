@@ -1,9 +1,9 @@
-import whalefall from './art/whalefall.webp'
-import pyre from './art/pyre.webp'
-import bloom from './art/bloom.webp'
-import drift from './art/drift.webp'
-import aeris from './art/aeris.webp'
-import nocturne from './art/nocturne.webp'
+import whalefall from './art/whalefall.webp?scene'
+import pyre from './art/pyre.webp?scene'
+import bloom from './art/bloom.webp?scene'
+import drift from './art/drift.webp?scene'
+import aeris from './art/aeris.webp?scene'
+import nocturne from './art/nocturne.webp?scene'
 
 export interface Work {
   slug: string

@@ -3,7 +3,8 @@ import {
   WebGLRenderer, WebGLRenderTarget,
 } from 'three'
 import { makeWaves, quad } from '@lake/materials'
-import type { Assets } from '../assets'
+import { nextFrame, prewarm, task } from '../../../story/prewarm'
+import { loadLanding, type Assets } from '../assets'
 import { shot, type Shot } from '../shot'
 import finish from '../shaders/finish.frag.glsl?raw'
 import bloom from '../shaders/flare.frag.glsl?raw'
@@ -11,7 +12,7 @@ import { air } from './air'
 import { butterfly } from './butterfly'
 import { frameCamera } from './camera'
 import { createGarden } from './garden'
-import { heavens } from './heavens'
+import { firstArch, heavens } from './heavens'
 import { orrery } from './orrery'
 import { createPerformer } from './performer'
 import { trails } from './trails'
@@ -20,7 +21,7 @@ import { vessel } from './vessel'
 const maxPixels = 3_110_400
 const minPixels = 460_800
 
-export function stage(canvas: HTMLCanvasElement, { actor, art, flask }: Assets) {
+export function stage(canvas: HTMLCanvasElement, { actor, art }: Assets) {
   const renderer = new WebGLRenderer({ canvas, powerPreference: 'high-performance' })
   renderer.autoClear = false
   const camera = new PerspectiveCamera(49, 1, .036, 110)
@@ -34,8 +35,10 @@ export function stage(canvas: HTMLCanvasElement, { actor, art, flask }: Assets) 
   const kilala = createPerformer(actor, view, guide.origin)
   const streamers = trails(kilala.trace)
   const garden = createGarden(art, view, noise)
-  const bottle = vessel(flask)
-  scene.add(bottle.group)
+  let bottle: ReturnType<typeof vessel> | undefined
+  let landing: (() => boolean | undefined) | undefined
+  let cancel: (() => void) | undefined
+  let disposed = false
   scene.add(flight.group, tunnel.mesh, kilala.pivot, streamers.group, motes.group, guide.group)
 
   const film = new WebGLRenderTarget(1, 1, { samples: 4 })
@@ -104,13 +107,13 @@ export function stage(canvas: HTMLCanvasElement, { actor, art, flask }: Assets) 
     motes.update(s)
     streamers.update(s)
     const palm = kilala.pose(s)
-    bottle.update(s, camera, palm)
+    bottle?.update(s, camera, palm)
     guide.update(s, camera, palm)
     kilala.cast(renderer)
     renderer.setRenderTarget(film)
     renderer.clear()
     if (s.gate > 0) {
-      garden(renderer, camera, s)
+      garden.render(renderer, camera, s)
       renderer.clearDepth()
     }
     if (flight.sky.visible) {
@@ -126,19 +129,42 @@ export function stage(canvas: HTMLCanvasElement, { actor, art, flask }: Assets) 
     renderer.render(post, camera)
   }
 
-  // Exercise every shader and upload textures before the first scroll.
-  function warmup() {
+  async function prepareLanding() {
+    for (const pass of garden.passes) {
+      renderer.compile(pass, camera)
+    }
+    const { flask, textures } = await loadLanding(art)
+    if (!disposed) {
+      bottle = vessel(flask)
+      scene.add(bottle.group)
+      cancel = prewarm(renderer, textures)
+      renderer.compile(bottle.group, camera)
+    }
+    return true
+  }
+
+  function ready(t: number) {
+    landing ??= task(prepareLanding())
+    return t <= firstArch || !!landing()
+  }
+
+  // Split the initial shader work across frames while the intro is playing.
+  async function warmup() {
     resolution(120, 72)
-    for (const t of [0, 4.8, 11, 18.9, 23.42]) {
+    await renderer.compileAsync(scene, camera)
+    for (const t of [0, 4.8, 11]) {
+      await nextFrame()
       render(shot(t, 120 / 72))
     }
     resize()
   }
 
   function dispose() {
+    disposed = true
+    cancel?.()
     renderer.dispose()
     renderer.forceContextLoss()
   }
 
-  return { render, resize, warmup, dispose }
+  return { render, resize, warmup, ready, dispose }
 }

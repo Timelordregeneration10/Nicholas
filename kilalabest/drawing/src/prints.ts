@@ -1,4 +1,5 @@
 import { CanvasTexture } from 'three'
+import { task } from '../../story/prewarm'
 
 // The title page faces the opening illustration. Each maze pair shares a spread.
 export const paintings = [
@@ -135,21 +136,17 @@ function print(draw: (ctx: Brush) => void, scale = 1) {
   return texture
 }
 
-export async function loadPrints(upload: (texture: CanvasTexture) => Promise<void>) {
-  const cache = new Map<string, Promise<HTMLImageElement>>()
-  function load(file: string) {
-    const existing = cache.get(file)
-    if (existing) {
-      return existing
-    }
+export async function loadPrints(
+  urls: { opening: string, cover: string, maze: string[] },
+  upload: (texture: CanvasTexture) => Promise<void>,
+  disposed: () => boolean,
+) {
+  async function load(url: string) {
     const image = new Image()
-    image.src = import.meta.env.BASE_URL + file
-    const promise = image.decode().then(() => image)
-    cache.set(file, promise)
-    return promise
+    image.src = url
+    await image.decode()
+    return image
   }
-  const [images, cover] = await Promise.all([Promise.all(paintings.map(load)), load('cover.jpg')])
-  await document.fonts.load('32px Cinzel')
   function full(image: HTMLImageElement, page: number) {
     return print(ctx => {
       const scale = Math.min((width - 130) / image.width, (height - 202) / image.height)
@@ -159,18 +156,48 @@ export async function loadPrints(upload: (texture: CanvasTexture) => Promise<voi
       folio(ctx, page)
     }, page === 1 ? 2 : 1)
   }
-  // Paint and upload one leaf at a time so their canvas rasterisation
-  // does not block the animation playing behind the first spread.
-  const faces = [print(ctx => bookplate(ctx, false))]
-  await upload(faces[0])
-  for (const [index, image] of images.entries()) {
-    const page = full(image, index + 1)
-    faces.push(page)
-    await upload(page)
+  // The opening scan only needs the pixels sampled by the 2x leaf.
+  // The viewer still requests the original JPEG when a page is opened.
+  const [opening] = await Promise.all([load(urls.opening), document.fonts.load('32px Cinzel')])
+  const title = print(ctx => bookplate(ctx, false))
+  const faces = Array.from({ length: paintings.length + 1 }, () => ({ value: title }))
+  const jacket = { value: title }
+  await upload(title)
+  faces[1].value = full(opening, 1)
+  await upload(faces[1].value)
+
+  // Give each pair the full connection before fetching the next one.
+  // A turn needs the two faces it reveals, not the last pages of the book.
+  const spreadSize = 2
+  async function spread(offset: number) {
+    if (disposed()) {
+      return false
+    }
+    const images = await Promise.all(urls.maze.slice(offset, offset + spreadSize).map(load))
+    for (const [index, image] of images.entries()) {
+      if (disposed()) {
+        return false
+      }
+      const page = offset + index + spreadSize
+      faces[page].value = full(image, page)
+      await upload(faces[page].value)
+    }
+    return true
   }
-  const jacket = print(ctx => {
-    ctx.drawImage(cover, 0, 0, width, height)
-  })
-  await upload(jacket)
-  return { faces, jacket }
+  const spreads = []
+  let previous = Promise.resolve(true)
+  for (let offset = 0; offset < urls.maze.length; offset += spreadSize) {
+    previous = previous.then(() => spread(offset))
+    spreads.push(task(previous))
+  }
+  async function binding() {
+    const cover = await load(urls.cover)
+    if (disposed()) {
+      return false
+    }
+    jacket.value = print(ctx => ctx.drawImage(cover, 0, 0, width, height))
+    await upload(jacket.value)
+    return true
+  }
+  return { faces, jacket, spreads, coverReady: task(binding()) }
 }

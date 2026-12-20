@@ -94,6 +94,7 @@ export function createSea(assets: Assets) {
     pixels: { value: 1 },
     pointer: { value: new Vector2() },
     wake: { value: new Vector4() },
+    flowerScale: { value: Math.sqrt(65_536 / assets.flora.getAttribute('position').count) },
     grit: { value: assets.grit },
     skyline: { value: assets.skyline },
     immersion: { value: 0 },

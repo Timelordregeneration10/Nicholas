@@ -1,4 +1,6 @@
-import { lakeNames as lake, type Painting, type Pictures } from '@lake/art'
+import { lakeNames as lake } from '@lake/art'
+import { task } from '../../story/prewarm'
+import { chapters, entry, lakeReveal, waterStart } from './story'
 
 const garden = [
   'eden', 'aether', 'nocturne', 'flora', 'aura', 'asteria',
@@ -8,56 +10,122 @@ const garden = [
 // Import only the final paintings. The source drawings and the lake reference
 // movie never enter the bundle. Vite fingerprints both gardens' dependencies.
 const urls = import.meta.glob<string>(
-  ['./art/*.webp', '../../lakeGoddess/public/scene/*.{webp,png}'],
-  { eager: true, query: '?url', import: 'default' },
+  ['./art/*.webp', '../../lakeGoddess/public/scene/*.webp'],
+  { eager: true, query: '?scene', import: 'default' },
 )
 
-export type Garden<T extends Painting = HTMLImageElement> = Record<typeof garden[number], T>
-export type Art<T extends Painting = HTMLImageElement> = { garden: Garden<T>; lake: Pictures<T> }
+export type GardenName = typeof garden[number]
+type Name = GardenName | typeof lake[number]
 
-export async function readImage(address: string) {
-  const image = new Image()
-  image.src = address
-  await image.decode()
-  return image
+export async function readImage(image: HTMLImageElement, address: string, signal: AbortSignal) {
+  const cancel = () => image.removeAttribute('src')
+  signal.addEventListener('abort', cancel)
+  try {
+    image.src = address
+    await image.decode()
+    return image
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
 }
 
-export async function readTexture(address: string) {
+export async function readTexture(address: string, signal: AbortSignal) {
   if (typeof createImageBitmap !== 'function') {
-    return readImage(address)
+    return readImage(new Image(), address, signal)
   }
-  const response = await fetch(address)
+  const response = await fetch(address, { signal })
   if (!response.ok) {
     throw new Error('无法加载花园贴图 ' + response.status + ' ' + address)
   }
   // WebGL ignores its pixel-store orientation for ImageBitmap. Have the
   // image decoder do the conversion off the animation thread instead.
+  const blob = await response.blob()
   try {
-    return await createImageBitmap(await response.blob(), {
+    return await createImageBitmap(blob, {
       imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none',
     })
   } catch (error) {
+    if (signal.aborted) {
+      throw error
+    }
     console.warn('浏览器不支持此贴图的位图解码，改用普通图像', error)
-    return readImage(address)
+    return readImage(new Image(), address, signal)
   }
 }
 
-export async function loadArt<T extends Painting>(read: (address: string) => Promise<T>): Promise<Art<T>> {
-  async function load<Key extends string>(directory: string, names: readonly Key[]) {
-    const result = {} as Record<Key, T>
-    await Promise.all(names.map(async name => {
-      const path = `${directory}/${name}.${name === 'flask' ? 'png' : 'webp'}`
-      const address = urls[path]
-      if (!address) {
-        throw new Error(`Missing painting: ${path}`)
-      }
-      result[name] = await read(address)
-    }))
-    return result
+export function loadArt<T>(
+  initial: number, create: () => T,
+  read: (target: T, url: string, signal: AbortSignal) => Promise<unknown>,
+  omit: Name[] = [],
+) {
+  const controller = new AbortController()
+  const { signal } = controller
+  function slots<Key extends string>(names: readonly Key[]) {
+    return Object.fromEntries(names.map(name => [name, create()])) as Record<Key, T>
   }
-  const [gardenArt, lakeArt] = await Promise.all([
-    load('./art', garden),
-    load('../../lakeGoddess/public/scene', lake),
-  ])
-  return { garden: gardenArt, lake: lakeArt }
+  const art = { garden: slots(garden), lake: slots(lake) }
+  const pictures = { ...art.garden, ...art.lake }
+  const requests: Partial<Record<Name, Promise<void>>> = {}
+
+  async function load(name: Name) {
+    if (omit.includes(name)) {
+      return
+    }
+    const directory = name in art.garden ? './art' : '../../lakeGoddess/public/scene'
+    const path = `${directory}/${name}.webp`
+    const address = urls[path]
+    if (!address) {
+      throw new Error(`Missing painting: ${path}`)
+    }
+    await read(pictures[name], address, signal)
+  }
+
+  // A jump can start a later group immediately, even if the preceding
+  // download is still in flight. Only the visible groups can block a frame.
+  function batch(names: Name[], next?: () => void) {
+    let status: (() => boolean | undefined) | undefined
+    function start() {
+      if (!status && !signal.aborted) {
+        const images = names.map(name => requests[name] ??= load(name))
+        status = task(Promise.all(images).then(() => true).finally(next))
+      }
+    }
+    return { start, ready: () => status?.() ?? false }
+  }
+  const flask = batch(['flask'])
+  const shore = batch(['skyline', 'guardian', 'mantle', 'plume', 'wing', 'blooms', 'butterfly'])
+  const night = batch(['nocturne', 'iris', 'asteria'], shore.start)
+  const clouds = batch(['flora', 'aether', 'jasmine', 'aura'], night.start)
+  const entrance = batch([
+    'flask', 'butterfly', 'eden', 'roses', 'marble', 'arcade', 'wisteria', 'sylph',
+  ], clouds.start)
+
+  function ready(progress: number) {
+    const required = progress < waterStart ? [entrance] : [shore]
+    if (progress < waterStart) {
+      // Each gate reveals the next landscape through its opening.
+      if (progress >= entry.crossing) {
+        required.push(clouds)
+      }
+      if (progress >= chapters[1].at) {
+        required.push(night)
+      }
+      if (progress > lakeReveal) {
+        required.push(shore)
+      }
+    } else if (progress < 1) {
+      required.push(flask)
+    }
+    for (const group of required) {
+      group.start()
+    }
+    const complete = required.every(group => group.ready())
+    // Coming back from the lake, prepare the walk after the water is visible.
+    if (complete && progress >= waterStart && progress < 1) {
+      entrance.start()
+    }
+    return complete
+  }
+  ready(initial)
+  return { ...art, ready, dispose: () => controller.abort() }
 }

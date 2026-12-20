@@ -1,7 +1,6 @@
 import { smooth } from '@lake/motion'
-import { spans, stops, waterCamera } from '../../story/timeline'
+import { sample, spans, stops, waterCamera } from '../../story/timeline'
 import { mount, type Player } from '../../story/layer'
-import { loadArt, readImage, readTexture } from './art'
 import { createMusic } from './music'
 import { captions } from './playback'
 import { compose } from './story'
@@ -9,12 +8,13 @@ import { createWorld } from './world'
 import markup from './view.html?raw'
 import css from './style.css?inline'
 
-export async function start(): Promise<Player> {
+export async function start(x = 0): Promise<Player> {
   const { root } = mount('garden', markup, css)
   const canvas = root.querySelector('canvas')!
+  const progress = sample(x).garden
   const world = canvas.getContext('webgl2', { alpha: false, powerPreference: 'high-performance' })
-    ? await createWorld(canvas, await loadArt(readTexture))
-    : (await import('./fallback')).createFallback(canvas, await loadArt(readImage))
+    ? await createWorld(canvas, progress)
+    : (await import('./fallback')).createFallback(canvas, progress)
   const display = captions(root)
   const sound = root.querySelector<HTMLButtonElement>('#sound')!
   const audio = createMusic(sound)
@@ -33,6 +33,7 @@ export async function start(): Promise<Player> {
   }
   let previous = 0
   return {
+    ready: x => world.ready(sample(x).garden),
     draw({ x, garden, time, pointer, dt, reduced, resized, vanish, dive, impact }) {
       if (resized) {
         world.resize()

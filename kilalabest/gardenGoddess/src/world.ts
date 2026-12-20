@@ -3,47 +3,59 @@ import {
   WebGLRenderer, WebGLRenderTarget,
 } from 'three'
 import type { Painting } from '@lake/art'
-import { makeWaves, quad, textures } from '@lake/materials'
+import { makeWaves, quad } from '@lake/materials'
 import { nextFrame, prewarm } from '../../story/prewarm'
 import bloomShader from '@lake/shaders/bloom.frag.glsl?raw'
-import type { Art, Garden } from './art'
+import { loadArt, readTexture, type GardenName } from './art'
 import { createLake } from './lake'
 import { createGarden } from './garden'
-import { compose, portraitLimit, smooth, waterStart, type Frame, type Stage } from './story'
+import { portraitLimit, smooth, waterStart, type Frame, type Stage } from './story'
 import finishShader from './shaders/finish.frag.glsl?raw'
 
 const maxPixels = 3_520_000
 const minPixels = 352_000
 const restingPixels = 1_120_000
 
-export type Paintings = Record<keyof Garden, Texture>
+export type Paintings = Record<GardenName, Texture>
 
-function paintings(images: Garden<Painting>): Paintings {
-  const result = {} as Paintings
-  for (const name of Object.keys(images) as (keyof Garden)[]) {
-    const texture = new Texture(images[name])
-    texture.needsUpdate = true
-    result[name] = texture
+function closeBitmap(image: Painting | null) {
+  if (image && 'close' in image) {
+    image.close()
   }
-  result.marble.wrapT = MirroredRepeatWrapping
-  return result
 }
 
-export async function createWorld(canvas: HTMLCanvasElement, art: Art<Painting>): Promise<Stage> {
+export async function createWorld(canvas: HTMLCanvasElement, progress: number): Promise<Stage> {
   const renderer = new WebGLRenderer({ canvas, powerPreference: 'high-performance', alpha: false })
   renderer.autoClear = false
+  const uploads: Texture[] = []
+  let stop: (() => void) | undefined
+  function upload() {
+    stop = uploads.length ? prewarm(renderer, uploads.splice(0), upload) : undefined
+  }
+  const art = loadArt(progress, () => new Texture(), async (texture, url, signal) => {
+    const image = await readTexture(url, signal)
+    if (signal.aborted) {
+      closeBitmap(image)
+      return
+    }
+    texture.image = image
+    texture.needsUpdate = true
+    uploads.push(texture)
+    if (!stop) {
+      upload()
+    }
+  })
+  art.garden.marble.wrapT = MirroredRepeatWrapping
   const color = new WebGLRenderTarget(1, 1)
   const bloom = new WebGLRenderTarget(1, 1, {
     depthBuffer: false, minFilter: LinearMipmapLinearFilter,
   })
   const view = new Vector2()
   const waves = makeWaves()
-  const lakeArt = textures(art.lake)
   await nextFrame()
-  const lake = createLake(renderer, lakeArt, view, waves)
-  const artGarden = paintings(art.garden)
+  const lake = createLake(renderer, art.lake, view, waves)
   await nextFrame()
-  const garden = createGarden(renderer, artGarden, lakeArt.butterfly, view, waves)
+  const garden = createGarden(renderer, art.garden, art.lake.butterfly, view, waves)
   const shade = new Vector4()
   const night = { value: 0 }
   const highlight = quad(bloomShader, { uImage: { value: color.texture }, uView: { value: view } })
@@ -147,34 +159,25 @@ export async function createWorld(canvas: HTMLCanvasElement, art: Art<Painting>)
     return garden.touch(frame, x, y, force)
   }
   resize()
-  const pictures = [...Object.values(artGarden), ...Object.values(lakeArt), waves]
-  const stop = prewarm(renderer, pictures, () => {
-    // Avoid uploading the remaining paintings together. A direct menu
-    // jump may already have rendered the first frame during preloading.
-    if (!frame) {
-      render(compose({
-        progress: 0, speed: 0, time: 0, panX: 0, panY: 0, reduced: true,
-      }, view.x / view.y), 0)
-    }
-  })
-  // Compile against the same camera while the flight is still visible.
-  // Keep the hand, foliage and atmosphere off the first crossfade frame.
-  for (const pass of [highlight, finish, lake.bottle, ...garden.passes]) {
-    await nextFrame()
-    await renderer.compileAsync(pass, garden.camera)
-  }
+  // Submit both sets of shaders while the images are downloading. Waiting
+  // for each individual program used to add a full frame per pass.
+  const passes = [highlight, finish, lake.bottle, ...garden.passes]
+  const gardenPrograms = passes.map(pass => renderer.compileAsync(pass, garden.camera))
+  await nextFrame()
+  const lakePrograms = lake.passes.map(pass => renderer.compileAsync(pass, lake.camera))
+  await Promise.all([...gardenPrograms, ...lakePrograms])
+  renderer.initTexture(waves)
   renderer.initRenderTarget(color)
 
   function dispose() {
-    stop()
-    for (const image of [...Object.values(art.garden), ...Object.values(art.lake)]) {
-      if ('close' in image) {
-        image.close()
-      }
+    art.dispose()
+    stop?.()
+    for (const texture of [...Object.values(art.garden), ...Object.values(art.lake)]) {
+      closeBitmap(texture.image)
     }
     renderer.dispose()
     renderer.forceContextLoss()
   }
 
-  return { resize, render, touch, dispose }
+  return { resize, render, touch, ready: art.ready, dispose }
 }

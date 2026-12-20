@@ -4,6 +4,7 @@ import { element } from '../kilala-intro/src/ui'
 import { clamp } from '../lakeGoddess/src/motion'
 import { Autoplay } from './autoplay'
 import { gestures } from './gestures'
+import { compactAssets, connection, measureConnection } from './network'
 import { type Frame, type Player } from './layer'
 import { keyboardStop, layers, lock, opacity, sample, scrollPosition, spans, stops, type Scene } from './timeline'
 import { selectTrack, toggleSound } from './sound'
@@ -18,6 +19,26 @@ const loaders = {
   stars: () => import('../anime-galaxy/src/main'),
   games: () => import('../game-hollowWurthering/src/main'),
   book: () => import('../drawing/src/main'),
+}
+// Prepare the next heavy shot during the preceding animation or reading stop.
+const preloadAt: Record<Scene, number> = {
+  fall: stops.home,
+  garden: 5.2,
+  works: stops.lake - 1,
+  keystone: stops.lake,
+  stars: stops.works + 2,
+  games: stops.floor - 1,
+  book: stops.games,
+}
+// Give the landing first use of the connection. Start the heavier chapters
+// while the visitor is still reading the previous scene.
+const compactPreload: Record<Scene, number> = {
+  ...preloadAt,
+  garden: 6.65,
+  works: 15,
+  stars: stops.works + 1,
+  games: 30,
+  book: stops.floor,
 }
 const directory = element<HTMLDialogElement>('#directory')
 const nav = element<HTMLButtonElement>('.journey-menu')
@@ -47,14 +68,27 @@ function report(name: Scene, error: unknown) {
   failed.add(name)
 }
 
-function load(name: Scene) {
+function load(name: Scene, x: number) {
   if (players.has(name) || pending.has(name) || failed.has(name)) {
     return
   }
-  const promise = loaders[name]().then(module => module.start()).then(player => {
+  const promise = loaders[name]().then(module => module.start(x)).then(player => {
     players.set(name, player)
   }).catch(error => report(name, error)).finally(() => pending.delete(name))
   pending.set(name, promise)
+}
+
+function available(name: Scene, x: number) {
+  const player = players.get(name)
+  if (!player || failed.has(name)) {
+    return false
+  }
+  try {
+    return player.ready?.(x) ?? true
+  } catch (error) {
+    report(name, error)
+    return false
+  }
 }
 
 function syncScroll() {
@@ -216,36 +250,43 @@ window.addEventListener('keydown', event => {
 // release their context outside the neighborhood of the current shot.
 function prepare(x: number, now: number) {
   const next = new Set(layers.filter(name => opacity(name, x) > 0))
-  if (x === stops.book) {
+  // Two layers share the cut, but only the upper one is visible. A menu
+  // jump to the garden should never have to download the entire descent.
+  if (x === stops.garden) {
+    next.delete('fall')
+  } else if (x === stops.book) {
     next.delete('games')
   }
   const required = new Set(next)
-  if (next.has('games') || (next.has('works') && x >= stops.floor)) {
+  if (next.has('games') || (next.has('works') && x >= lock.seat)) {
     required.add('stars')
   }
   for (const name of required) {
-    load(name)
+    load(name, x)
   }
-  const missing = [...required].find(name => !players.has(name) || failed.has(name))
+  const missing = [...required].find(name => !available(name, x))
   if (missing) {
     blockedAt ||= now
     waiting.hidden = now - blockedAt < 280
-    waiting.textContent = failed.has(missing)
+    const message = failed.has(missing)
       ? '场景载入失败，请刷新或从目录跳转' : 'Loading · ' + element('#' + missing).ariaLabel
+    if (waiting.textContent !== message) {
+      waiting.textContent = message
+    }
     nav.hidden = false
     return
   }
   blockedAt = 0
   waiting.hidden = true
+  const schedule = compactAssets() ? compactPreload : preloadAt
   for (const name of layers) {
     const [from, to] = spans[name]
     const player = players.get(name)
-    // Let the map prepare while the visitor can brush the sand. Its shaders
-    // would otherwise link at the precise moment the first stones launch.
-    const preloadAt = name === 'games' ? stops.floor - .3 : from - 2.4
-    if (x >= preloadAt && x < to + 1.2) {
-      load(name)
-    } else if (!visible.has(name) && player?.dispose && (x < from - 5 || x > to + 5)) {
+    const start = connection?.saveData ? from : schedule[name]
+    const approaching = x < to || (x < to + 1.2 && destination < position)
+    if (!connection?.saveData && x >= start && approaching) {
+      load(name, x)
+    } else if (!visible.has(name) && player?.dispose && (x < start - 2 || x > to + 5)) {
       player.dispose()
       players.delete(name)
       element('#' + name).shadowRoot?.replaceChildren()
@@ -264,7 +305,10 @@ function tick(now: number) {
   const dt = previous ? clamp((now - previous) / 1000, .001, .09) : 1 / 60
   const delta = destination - position
   const quiet = reduced.matches
-  const continuous = !quiet && (autoplay.playing || visible.has('fall') || position >= stops.contact - 2.2)
+  // Match the portrait's 30 fps while the preview is stationary. Scrolling
+  // and the full-screen descent still use every animation frame.
+  const flight = visible.has('fall') && position >= stops.bloom
+  const continuous = !quiet && (autoplay.playing || flight || position >= stops.contact - 2.2)
   if (!continuous && previous && Math.abs(delta) < .0001 && !resized && now - previous < 32) {
     return
   }
@@ -355,6 +399,7 @@ function followLink() {
 
 layout()
 introReady.then(() => {
+  measureConnection()
   ready = true
   followLink()
   window.addEventListener('hashchange', followLink)

@@ -1,20 +1,20 @@
 @font-face {
   font-family: Whyte;
-  src: url('../art/whyte-plus.woff2') format('woff2');
+  src: url('../art/whyte-plus-latin.woff2') format('woff2');
   font-weight: 125 950;
   font-display: swap;
 }
 
 @font-face {
   font-family: Plex;
-  src: url('../art/mono.ttf') format('truetype');
+  src: url('../art/mono-latin.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
   font-family: Plex;
-  src: url('../art/mono-text.ttf') format('truetype');
+  src: url('../art/mono-text-latin.woff2') format('woff2');
   font-weight: 500;
   font-display: swap;
 }
