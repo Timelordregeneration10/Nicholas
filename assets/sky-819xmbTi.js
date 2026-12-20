@@ -1,0 +1,1 @@
+import"./three-renderer-DZ3uzyXu.js";import{cT as r,a3 as s}from"./three-core--PMpluNW.js";const e=document.createElement("canvas"),i=new r(e);i.generateMipmaps=!1;i.minFilter=s;function d(t){(e.width!==t.width||e.height!==t.height)&&i.dispose(),e.width=t.width,e.height=t.height,e.getContext("2d").drawImage(t,0,0),i.needsUpdate=!0}export{i as a,d as c,e as s};
