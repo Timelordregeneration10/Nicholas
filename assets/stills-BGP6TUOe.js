@@ -1,1 +1,0 @@
-function l(){return innerWidth>=innerHeight?"wide":"tall"}function o(a,t){return Promise.all(a.map(async i=>{const e=new Image;return e.src="./stills/"+t+"-"+i+".jpg",await e.decode(),e}))}async function s(a){let t=l(),i=t,e=await o(a,t);return()=>{const n=l();return n!==i&&(i=n,n!==t&&o(a,n).then(r=>{n===i&&(e=r,t=n)}).catch(r=>console.warn("分镜切换失败，保留当前画面",r))),e}}export{s};

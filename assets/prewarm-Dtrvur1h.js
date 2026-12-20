@@ -1,1 +1,0 @@
-function m(){return new Promise(e=>requestAnimationFrame(()=>e()))}function o(e,n,i){let r=0,t=n.length?requestAnimationFrame(a):0;function a(){e.getContext().isContextLost()||(e.initTexture(n[r++]),r<n.length?t=requestAnimationFrame(a):i&&(t=requestAnimationFrame(i)))}return()=>cancelAnimationFrame(t)}export{m as n,o as p};
