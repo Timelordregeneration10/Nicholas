@@ -1,0 +1,1 @@
+import{b as e}from"./index-SNRfORPW.js";const t="https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-dawn-BkLu5VcZ.webp",l=e()?"https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-dawn-lite-DNCqbhW5.webp":t;export{l as d};

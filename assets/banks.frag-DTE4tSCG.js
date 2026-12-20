@@ -1,10 +1,10 @@
-import{b as h,r as k,m as d,s as y,f as T,i as z,g as R,h as _}from"./index-DEy_VAfc.js";import"./three-renderer-CrFyxZVX.js";import{cY as G,a1 as A,L as C,a3 as L,an as x,av as w,ak as b,cX as S,co as I,D as M}from"./three-core-9dNCq3Xj.js";const P=""+new URL("eden-BE0FVk9r.webp",import.meta.url).href,Z=h()?new URL("eden-lite-C-BWYcdZ.webp",import.meta.url).href:P,q=""+new URL("marble-hCYXsrnJ.webp",import.meta.url).href,ee=h()?new URL("marble-lite-C1hpRHDF.webp",import.meta.url).href:q,O=""+new URL("arcade-DI5uCmJW.webp",import.meta.url).href,ne=h()?new URL("arcade-lite-D9mXQnwe.webp",import.meta.url).href:O,V=""+new URL("roses-BMetucqo.webp",import.meta.url).href,te=h()?new URL("roses-lite-BCPzPmq6.webp",import.meta.url).href:V,W=""+new URL("wisteria-86DIv-IO.webp",import.meta.url).href,oe=h()?new URL("wisteria-lite-Ch9kNjAC.webp",import.meta.url).href:W,E=""+new URL("sylph-EzUuiArP.webp",import.meta.url).href,ae=h()?new URL("sylph-lite-Bj7fFdy0.webp",import.meta.url).href:E,N=new w(2,2),j=`
+import{b as f,r as U,m,s as y,h as T,j as z,g as G,i as _}from"./index-SNRfORPW.js";import"./three-renderer-CrFyxZVX.js";import{cY as A,a1 as C,L as S,a3 as j,an as x,av as b,ak as w,cX as I,co as M,D as R}from"./three-core-9dNCq3Xj.js";const P="https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-eden-BE0FVk9r.webp",Z=f()?"https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-eden-lite-C-BWYcdZ.webp":P,q="https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-marble-hCYXsrnJ.webp",ee=f()?"https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-marble-lite-C1hpRHDF.webp":q,O="https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-arcade-DI5uCmJW.webp",ne=f()?"https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-arcade-lite-D9mXQnwe.webp":O,V="https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-roses-BMetucqo.webp",te=f()?"https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-roses-lite-BCPzPmq6.webp":V,W="https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-wisteria-86DIv-IO.webp",oe=f()?"https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-wisteria-lite-Ch9kNjAC.webp":W,L="https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-sylph-EzUuiArP.webp",ae=f()?"https://cdn.jsdelivr.net/gh/Timelordregeneration10/kilala-img-bed/kilalabest-sylph-lite-Bj7fFdy0.webp":L,E=new b(2,2),N=`
   varying vec2 vUv;
   void main() {
     vUv = uv;
     gl_Position = vec4(position.xy, 0., 1.);
   }
-`;function se(n,i,l=j){const a=new x(N,new b({uniforms:i,fragmentShader:n,vertexShader:l,depthTest:!1,depthWrite:!1}));return a.frustumCulled=!1,a}function B(n,i,l){const a=new w(1,1,n,i),t=new S;t.setIndex(a.index);for(const[v,o]of Object.entries(a.attributes))t.setAttribute(v,o);for(const[v,o]of Object.entries(l))t.setAttribute(v,new I(new Float32Array(o),4)),t.instanceCount=o.length/4;return t}const u=256;let F;function K(){const n=new Float32Array(u*u),i=new Uint8Array(u*u*4),l=k(43),a=Float32Array.from(n,()=>l()),t=(o,e)=>(o&255)+(e&255)*u;function v(o,e,s){const r=Math.floor(o),c=Math.floor(e),f=y(0,1,o-r),g=y(0,1,e-c),p=(r+1)%s,m=(c+1)%s;return d(d(a[t(r,c)],a[t(p,c)],f),d(a[t(r,m)],a[t(p,m)],f),g)}for(let o=0;o<u;o++)for(let e=0;e<u;e++){const s=t(e,o);for(let r=4;r<=128;r*=2)n[s]+=v(e*r/u,o*r/u,r)*2/r;i[s*4+2]=Math.round(n[s]*255),i[s*4+3]=Math.round(a[s]*255)}for(let o=0;o<u;o++)for(let e=0;e<u;e++){const s=t(e,o)*4,r=n[t(e+1,o)]-n[t(e-1,o)],c=n[t(e,o+1)]-n[t(e,o-1)];i[s]=Math.min(255,Math.max(0,128+r*2400)),i[s+1]=Math.min(255,Math.max(0,128+c*2400))}return i}function re(){F??(F=K());const n=new G(F,u,u);return n.wrapS=n.wrapT=A,n.minFilter=C,n.magFilter=L,n.generateMipmaps=!0,n.needsUpdate=!0,n}function H(n){return d(.66,1,y(.4,.87,n))}function ie(n,i,l,a=!1){const t=a?T.height:z,v=a?T.distance:R[0],o=a?8.5:10.5,e=new b({transparent:!0,depthWrite:!0,uniforms:{...l,uArt:{value:i},uFar:{value:o}},vertexShader:`
+`;function se(n,i,l=N){const a=new x(E,new w({uniforms:i,fragmentShader:n,vertexShader:l,depthTest:!1,depthWrite:!1}));return a.frustumCulled=!1,a}function B(n,i,l){const a=new b(1,1,n,i),t=new I;t.setIndex(a.index);for(const[u,o]of Object.entries(a.attributes))t.setAttribute(u,o);for(const[u,o]of Object.entries(l))t.setAttribute(u,new M(new Float32Array(o),4)),t.instanceCount=o.length/4;return t}const v=256;let F;function K(){const n=new Float32Array(v*v),i=new Uint8Array(v*v*4),l=U(43),a=Float32Array.from(n,()=>l()),t=(o,e)=>(o&255)+(e&255)*v;function u(o,e,s){const r=Math.floor(o),c=Math.floor(e),h=y(0,1,o-r),g=y(0,1,e-c),p=(r+1)%s,d=(c+1)%s;return m(m(a[t(r,c)],a[t(p,c)],h),m(a[t(r,d)],a[t(p,d)],h),g)}for(let o=0;o<v;o++)for(let e=0;e<v;e++){const s=t(e,o);for(let r=4;r<=128;r*=2)n[s]+=u(e*r/v,o*r/v,r)*2/r;i[s*4+2]=Math.round(n[s]*255),i[s*4+3]=Math.round(a[s]*255)}for(let o=0;o<v;o++)for(let e=0;e<v;e++){const s=t(e,o)*4,r=n[t(e+1,o)]-n[t(e-1,o)],c=n[t(e,o+1)]-n[t(e,o-1)];i[s]=Math.min(255,Math.max(0,128+r*2400)),i[s+1]=Math.min(255,Math.max(0,128+c*2400))}return i}function re(){F??(F=K());const n=new A(F,v,v);return n.wrapS=n.wrapT=C,n.minFilter=S,n.magFilter=j,n.generateMipmaps=!0,n.needsUpdate=!0,n}function H(n){return m(.66,1,y(.4,.87,n))}function ie(n,i,l,a=!1){const t=a?T.height:z,u=a?T.distance:G[0],o=a?8.5:10.5,e=new w({transparent:!0,depthWrite:!0,uniforms:{...l,uArt:{value:i},uFar:{value:o}},vertexShader:`
       varying vec2 vUv;
       varying float vDepth;
       void main() {
@@ -30,7 +30,7 @@ import{b as h,r as k,m as d,s as y,f as T,i as z,g as R,h as _}from"./index-DEy_
         col.rgb += vec3(.41, .32, .16) * (1. - show);
         gl_FragColor = vec4(col.rgb, show * smoothstep(.01, .94, col.a));
       }
-    `}),s=new x(new w(t,t),e);return s.position.set(0,t*.5-.03,-v),s.renderOrder=1,n.add(s),(r,c)=>{s.visible=r<v&&v-r<o;const f=i.image;s.scale.x=f.width/f.height*(a?H(c):1)}}const $=`attribute vec4 plant;
+    `}),s=new x(new b(t,t),e);return s.position.set(0,t*.5-.03,-u),s.renderOrder=1,n.add(s),(r,c)=>{s.visible=r<u&&u-r<o;const h=i.image;s.scale.x=h.width/h.height*(a?H(c):1)}}const $=`attribute vec4 plant;
 uniform vec2 uGates;
 uniform vec2 uView;
 uniform vec4 uFrom;
@@ -164,7 +164,7 @@ void main() {
   }
   gl_FragColor = vec4(c, vColor.a);
 }
-`;function D(n,i,l){const a=new b({defines:l?{OFFERING:1}:{},side:M,transparent:!0,depthWrite:!0,uniforms:n,vertexShader:$,fragmentShader:X});a.forceSinglePass=!0;const t=new x(B(l?16:5,l?16:6,{plant:i}),a);return t.frustumCulled=!1,t.renderOrder=l?0:4,t}function le(n,i,l=!1){const a=k(717),t=5,v=[];function o(e){const s=[];for(let c=e;c<Math.min(_,e+t);c+=.11+a()*.26)for(const f of[-1,1]){const g=f*((e<0?1.29:1.46)+a()*.63),p=(e<0?.25:.4)+a()*.63,m=a();for(let U=0;U<13;U++)s.push(g,c,p,m)}const r=D(i,s,!1);v.push({mesh:r,start:e}),n.add(r)}for(let e=0;e<_;e+=t)o(e);return l&&o(-t),e=>{v.forEach(({mesh:s,start:r})=>{const c=r-e;s.visible=c+t>.5&&c<8})}}function ce(n,i){const a=D(i,Array(112).fill(0),!0);return n.add(a),a}const ue=`varying vec2 vUv;
+`;function D(n,i,l){const a=new w({defines:l?{OFFERING:1}:{},side:R,transparent:!0,depthWrite:!0,uniforms:n,vertexShader:$,fragmentShader:X});a.forceSinglePass=!0;const t=new x(B(l?16:5,l?16:6,{plant:i}),a);return t.frustumCulled=!1,t.renderOrder=l?0:4,t}function le(n,i,l=!1){const a=U(717),t=5,u=[];function o(e){const s=[];for(let c=e;c<Math.min(_,e+t);c+=.11+a()*.26)for(const h of[-1,1]){const g=h*((e<0?1.29:1.46)+a()*.63),p=(e<0?.25:.4)+a()*.63,d=a();for(let k=0;k<13;k++)s.push(g,c,p,d)}const r=D(i,s,!1);u.push({mesh:r,start:e}),n.add(r)}for(let e=0;e<_;e+=t)o(e);return l&&o(-t),e=>{u.forEach(({mesh:s,start:r})=>{const c=r-e;s.visible=c+t>.5&&c<8})}}function ce(n,i){const a=D(i,Array(112).fill(0),!0);return n.add(a),a}const ve=`varying vec2 vUv;
 uniform sampler2D uEden;
 uniform sampler2D uAether;
 uniform sampler2D uNight;
@@ -356,7 +356,7 @@ void main() {
   color = mix(color, vec3(.113, .087, .25), behind * (.41 + .16 * flora));
   gl_FragColor = vec4(color, alpha);
 }
-`,ve=`attribute vec4 placement;
+`,ue=`attribute vec4 placement;
 varying vec2 vUv;
 varying float vDepth;
 varying float vLight;
@@ -407,7 +407,7 @@ void main() {
     gl_Position = vec4(2., 2., 2., 1.);
   }
 }
-`,fe=`uniform sampler2D uArt;
+`,he=`uniform sampler2D uArt;
 uniform float uTravel;
 uniform vec4 uFace;
 uniform float uRegion;
@@ -453,4 +453,4 @@ void main() {
   }
   gl_FragColor = vec4(color.rgb, alpha);
 }
-`;export{oe as _,te as a,ee as b,Z as c,ne as d,ae as e,ue as f,ie as g,H as h,B as i,fe as j,ve as k,ce as l,re as m,le as p,se as q};
+`;export{oe as _,te as a,ee as b,Z as c,ne as d,ae as e,ve as f,ie as g,H as h,B as i,he as j,ue as k,ce as l,re as m,le as p,se as q};
