@@ -1,4 +1,5 @@
 import { lakeNames as lake } from '@lake/art'
+import { withLocal } from '../../story/cdn'
 import { task } from '../../story/prewarm'
 import { chapters, entry, lakeReveal, waterStart } from './story'
 
@@ -18,10 +19,16 @@ export type GardenName = typeof garden[number]
 type Name = GardenName | typeof lake[number]
 const shared: Name[] = ['eden', 'roses', 'marble', 'arcade', 'wisteria', 'sylph']
 
-export async function readImage(image: HTMLImageElement, address: string, signal: AbortSignal) {
+export function readImage(image: HTMLImageElement, address: string, signal: AbortSignal) {
+  return withLocal(address, url => decode(image, url, signal), signal)
+}
+
+async function decode(image: HTMLImageElement, address: string, signal: AbortSignal) {
+  signal.throwIfAborted()
   const cancel = () => image.removeAttribute('src')
   signal.addEventListener('abort', cancel)
   try {
+    image.crossOrigin = 'anonymous'
     image.src = address
     await image.decode()
     return image
@@ -35,6 +42,10 @@ export async function readTexture(address: string, signal: AbortSignal, name: Na
   if (shared.includes(name) || typeof createImageBitmap !== 'function') {
     return readImage(new Image(), address, signal)
   }
+  return withLocal(address, url => readBitmap(url, signal), signal)
+}
+
+async function readBitmap(address: string, signal: AbortSignal) {
   const response = await fetch(address, { signal })
   if (!response.ok) {
     throw new Error('无法加载花园贴图 ' + response.status + ' ' + address)
@@ -51,7 +62,13 @@ export async function readTexture(address: string, signal: AbortSignal, name: Na
       throw error
     }
     console.warn('浏览器不支持此贴图的位图解码，改用普通图像', error)
-    return readImage(new Image(), address, signal)
+    // Reuse the bytes we already have when trying the browser's other decoder.
+    const url = URL.createObjectURL(blob)
+    try {
+      return await decode(new Image(), url, signal)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
   }
 }
 

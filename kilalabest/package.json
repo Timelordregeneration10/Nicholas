@@ -7,9 +7,11 @@
     "dev": "vite --host 127.0.0.1",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
+    "cdn:export": "npm run build && tsx tools/cdn-files.ts export",
+    "cdn:check": "npm run build && tsx tools/cdn-files.ts check",
     "preview": "vite preview --host 127.0.0.1",
     "test": "tsx --test */tests/*.test.ts",
-    "test:browser": "node tests/journey.mjs",
+    "test:browser": "tsx tests/journey.mjs",
     "verify": "npm test && npm run build && npm run test:browser"
   },
   "dependencies": {

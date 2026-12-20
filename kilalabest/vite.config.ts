@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
+import { cdnAssets } from './tools/cdn-assets'
 import { modelAssets } from './tools/model-assets'
 import { sceneAssets } from './tools/scene-assets'
 
@@ -7,7 +8,7 @@ const directory = (path: string) => fileURLToPath(new URL(path, import.meta.url)
 
 export default defineConfig({
   base: './',
-  plugins: [modelAssets(), sceneAssets()],
+  plugins: [modelAssets(), sceneAssets(), cdnAssets()],
   resolve: {
     alias: {
       '@garden': directory('./gardenGoddess/src'),

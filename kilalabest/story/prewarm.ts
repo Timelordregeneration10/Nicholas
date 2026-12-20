@@ -1,4 +1,5 @@
 import type { Texture, WebGLRenderer } from 'three'
+import { withLocal } from './cdn'
 
 export function nextFrame() {
   return new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
@@ -14,6 +15,7 @@ export function prefetchImages(urls: string[], priority: 'high' | 'low') {
       continue
     }
     const image = new Image()
+    image.crossOrigin = 'anonymous'
     image.fetchPriority = priority
     images.set(url, image)
     image.onerror = () => {
@@ -25,13 +27,18 @@ export function prefetchImages(urls: string[], priority: 'high' | 'low') {
   }
 }
 
-export async function decodeImage(url: string) {
+export function decodeImage(url: string) {
+  return withLocal(url, decode)
+}
+
+async function decode(url: string) {
   let image = images.get(url)
   if (image) {
     images.delete(url)
     image.onerror = null
   } else {
     image = new Image()
+    image.crossOrigin = 'anonymous'
     image.src = url
   }
   await image.decode()

@@ -1,5 +1,6 @@
 import { NoColorSpace, TextureLoader } from 'three'
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js'
+import { withLocal } from '../../../story/cdn'
 import { loadModel } from '../../../story/model'
 import { loadUpper } from '../../../story/actor'
 import propUrl from '../art/kirara.glb?prop'
@@ -17,7 +18,7 @@ export function loadArtwork(report: (value: number) => void) {
     report(completed + model)
   }
   async function texture(url: string, weight: number) {
-    const map = await image.loadAsync(url)
+    const map = await withLocal(url, source => image.loadAsync(source))
     map.colorSpace = NoColorSpace
     completed += weight
     report(completed + model)

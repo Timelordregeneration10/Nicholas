@@ -37,16 +37,25 @@ npm run verify
 npm run preview
 ```
 
-`verify` 依次执行单元测试、TypeScript 严格检查、生产构建和浏览器测试。浏览器测试用 Playwright Core 调用本机 Chrome，也可以设置 `CHROME_PATH` 指向兼容的 Chromium 可执行文件。只需构建时可用 `npm run build`。
+`verify` 依次执行单元测试、TypeScript 严格检查、生产构建和浏览器测试。浏览器测试用 Playwright Core 调用本机 Chrome，也可以设置 `CHROME_PATH` 指向兼容的 Chromium 可执行文件。测试用构建目录中的文件模拟 CDN 跨域响应和下载失败。只需构建时可用 `npm run build`。
 
-把整个 `dist/` 目录放到 HTTP 静态服务器即可。资源使用相对路径，支持部署到子目录。作品和番剧详情使用哈希链接，例如 `#/work/bloom` 和 `#anime/21355`。
+把整个 `dist/` 目录放到 HTTP 静态服务器即可。站点支持部署到子目录，作品和番剧详情使用哈希链接，例如 `#/work/bloom` 和 `#anime/21355`。
+
+## 上传 CDN 资源
+
+在 `kilalabest/` 目录下操作。开发服务使用本地素材。生产构建将模型、点云、图片、字体和音效指向 `story/cdn.ts` 配置的 jsDelivr 地址。HTML、脚本、样式、站点图标和备用分镜序列由站点提供。
+
+1. 执行 `npm run cdn:export`，打开命令输出的 `exports/kilalabest-cdn-…/`。目录名随文件清单变化，已通过 Git 忽略。
+2. 将目录里的文件平铺上传至 [kilala-img-bed](https://github.com/Timelordregeneration10/kilala-img-bed) 的根目录。保留文件名、大小写、扩展名和原始内容，关闭 PicGo 重命名、压缩、水印和格式转换。PicGo 未接收的文件可从 GitHub 网页上传。文件名包含内容哈希，后续只需补传新增文件，保留旧文件供已缓存的页面使用。
+3. 上传后执行 `npm run cdn:check`。该命令重新构建并从 CDN 下载所有目标文件，比对字节和跨域响应头。出现异常时按输出的文件名检查上传状态及 CDN 缓存。
+4. 按仓库根目录的发布流程提交并推送源码，再从根目录运行 `npm run deploy`。保留完整的 `dist/assets/`，关键资源从 CDN 读取失败时会重试站点副本。
 
 ## 加载与资源维护
 
-测速时用 `npm run build` 和 `npm run preview`。开发服务与正式包都拆分绮罗罗模型，其他模型压缩与弱网贴图生成仅在正式构建中启用。静态服务器直接提供带哈希的 `.bin` 和 WebP 文件即可。
+测速时用 `npm run build` 和 `npm run preview`。开发服务与正式包都拆分绮罗罗模型，其他模型压缩与弱网贴图生成仅在正式构建中启用。
 
 - `tools/model-assets.ts` 对顶点数据做高精度量化、差分与 gzip 压缩。`story/model.ts` 缓存下载的数据，每幕单独创建骨骼。三幕共用 `kilala.glb` 的上半身，片头额外加载 `kirara.glb` 中握持烤肉的手臂与道具。坠落和画册补齐全身。替换模型后请检查材质分组、关节顺序和手臂衔接。
-- `story/network.ts` 用首屏同源资源的实际下载量和耗时估算网速，排除缓存命中。低于约 200 KB/s 或开启节省流量时，`?scene` 导入使用 `tools/scene-assets.ts` 生成的小尺寸贴图和精简点云。样本不足时优先沿用当前标签页的轻量档，再参考浏览器提示。获得新的测速结果后可切回高清档。
+- `story/network.ts` 优先用首屏 CDN 资源的下载量和实际传输时间估算网速，排除缓存命中和两批下载之间的空闲时间。低于约 200 KB/s 或开启节省流量时，`?scene` 导入使用 `tools/scene-assets.ts` 生成的小尺寸贴图和精简点云。样本不足时优先沿用当前标签页的轻量档，再参考浏览器提示。获得新的测速结果后可切回高清档。
 - 普通入口由 `story/main.ts` 的 `preloadOpening` 依次准备坠落、花园与湖面、水下作品、宝石和星系。进度按阶段和已完成的资源加权，关键镜头完成预绘后再开始片头。跳过片头或开启减少动态效果时也会等待这些资源。直接打开肖像、作品或番剧链接时按目标加载。浏览器提供 `saveData` 节流信号时仅在进入章节时启动该章。
 - 片头开始时优先预取游戏地图，再预取画册。由 `preloadAt` 和 `compactPreload` 控制场景创建时机，按需解码并分帧上传贴图。每个场景用 `ready(x)` 检查当前镜头的资源，画册按跨页顺序准备。原画和外部番剧封面仍按需加载。
 - 复测慢网时，新开浏览器上下文，启用 WebGL，设置 800 kbps 下载、100 ms 延迟。保留缓存以便同一次浏览中复用资源。分别观察片头开始、首页可操作、点击坠落及各幕交接时的等待。

@@ -1,14 +1,48 @@
 import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { cdnBase } from '../story/cdn.ts'
 
+const directory = fileURLToPath(new URL('../dist/assets/', import.meta.url))
+const media = /\.(?:bin|glb|jpe?g|mp3|png|webp|woff2?)$/i
+const files = readdirSync(directory).filter(file => file.startsWith('kilalabest-') && media.test(file))
+const cdnOrigin = new URL(cdnBase).origin
+const roses = cdnBase + 'kilalabest-roses-*.webp'
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const origin = 'http://127.0.0.1:' + server.httpServer.address().port
 const errors = []
 const front = 38.9498
 let browser
 
-function observe(page) {
+function asset(name, extension) {
+  const matches = files.filter(file => file.startsWith('kilalabest-' + name + '-') && file.endsWith('.' + extension))
+  assert.equal(matches.length, 1, 'Expected one production asset for ' + name + '.' + extension)
+  return cdnBase + matches[0]
+}
+
+// Keep the production URLs and cross-origin checks. Only the still sequence
+// and favicon normally come from Pages. A fallback must be explicitly tested.
+async function serveMedia(page) {
+  await page.route(url => url.origin === cdnOrigin || (
+    url.origin === origin && media.test(url.pathname) && !/^\/stills\/(wide|tall)-[\w-]+\.jpg$/.test(url.pathname)
+  ), route => {
+    const url = route.request().url()
+    const file = url.slice(cdnBase.length)
+    if (!url.startsWith(cdnBase) || !files.includes(file)) {
+      errors.push('Unexpected media request ' + url)
+      return route.abort()
+    }
+    return route.fulfill({
+      path: join(directory, file),
+      headers: { 'Access-Control-Allow-Origin': '*', 'Timing-Allow-Origin': '*' },
+    })
+  })
+}
+
+async function observe(page) {
   page.setDefaultTimeout(15000)
   page.on('pageerror', error => errors.push(error.message))
   page.on('response', res => {
@@ -21,6 +55,7 @@ function observe(page) {
       errors.push(message.text())
     }
   })
+  await serveMedia(page)
 }
 
 // Hold specific downloads instead of relying on machine-dependent timings.
@@ -29,16 +64,15 @@ async function hold(page, pattern) {
   const pending = new Promise(resolve => { release = resolve })
   await page.route(pattern, async route => {
     await pending
-    await route.continue()
+    await route.fallback()
   })
   return release
 }
 
 async function preloadedVisit() {
   const page = await browser.newPage({ reducedMotion: 'no-preference' })
-  observe(page)
-  const roses = '**/roses-*.webp'
-  const relic = '**/relic-*.webp'
+  await observe(page)
+  const relic = cdnBase + 'kilalabest-relic-*.webp'
   const releaseFlowers = await hold(page, roses)
   const releaseFloor = await hold(page, relic)
   async function checkLoading(label) {
@@ -57,7 +91,7 @@ async function preloadedVisit() {
     releaseFlowers()
     await floor
     await checkLoading('UNDERWATER WORKS')
-    const pages = page.waitForRequest('**/content-*.webp')
+    const pages = page.waitForRequest(cdnBase + 'kilalabest-content-*.webp')
     releaseFloor()
     await page.waitForSelector('html:not(.loading)')
     await pages
@@ -82,14 +116,52 @@ async function preloadedVisit() {
   }
 }
 
+async function failDownload(page, pattern, failLocal) {
+  page.on('pageerror', error => errors.push(error.message))
+  await serveMedia(page)
+  const attempts = []
+  await page.route(pattern, route => {
+    attempts.push(route.request().url())
+    return route.abort()
+  }, { times: 1 })
+  const local = origin + '/assets/'
+  await page.route(local + pattern.slice(cdnBase.length), route => {
+    attempts.push(route.request().url())
+    return failLocal ? route.abort() : route.continue()
+  }, { times: 1 })
+  return () => {
+    assert.equal(attempts.length, 2)
+    assert.ok(attempts[0].startsWith(cdnBase))
+    assert.equal(attempts[1], local + attempts[0].slice(cdnBase.length))
+  }
+}
+
+async function fallbackVisit() {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  try {
+    const check = await failDownload(page, asset('kilala-upper', 'bin'), false)
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
+    })
+    await page.goto(origin, { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('html:not(.loading)')
+    await page.waitForFunction(() => document.body.dataset.position === '0.0000')
+    check()
+    assert.deepEqual(errors, [])
+    console.log('The portrait loads from Pages when its CDN model is unavailable')
+  } finally {
+    await page.close()
+  }
+}
+
 async function interruptedVisit() {
   const page = await browser.newPage({ reducedMotion: 'reduce' })
-  page.on('pageerror', error => errors.push(error.message))
   try {
-    await page.route('**/roses-*.webp', route => route.abort(), { times: 1 })
+    const check = await failDownload(page, roses, true)
     await page.goto(origin, { waitUntil: 'domcontentloaded' })
     const retry = page.locator('body > #loader .failure button')
     await retry.waitFor()
+    check()
     assert.equal(await page.locator('html.loading').count(), 1)
     assert.equal(await page.locator('body').getAttribute('data-position'), null)
     await retry.click()
@@ -105,12 +177,12 @@ async function interruptedVisit() {
 // In data-saving mode earlier shots must remain interactive on a cold visit.
 async function coldVisit() {
   const page = await browser.newPage({ reducedMotion: 'reduce' })
-  observe(page)
+  await observe(page)
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
   })
-  const releaseRig = await hold(page, '**/kilala-rest-*.bin')
-  const releaseFlowers = await hold(page, '**/roses-*.webp')
+  const releaseRig = await hold(page, asset('kilala-rest', 'bin'))
+  const releaseFlowers = await hold(page, roses)
   const at = x => page.waitForFunction(value =>
     Number(document.body.dataset.position) === value && document.getElementById('waiting').hidden, x)
   try {
@@ -130,7 +202,7 @@ async function coldVisit() {
     await page.evaluate(() => scrollTo(0, innerHeight * 9))
     await at(9)
     const textures = await page.evaluate(() => performance.getEntriesByType('resource')
-      .map(entry => entry.name).filter(url => /\/(dawn|roses)-[\w-]+\.webp$/.test(url)))
+      .map(entry => entry.name).filter(url => /\/kilalabest-(dawn|roses)-[\w-]+\.webp$/.test(url)))
     assert.equal(textures.length, 2)
     assert.ok(textures.every(url => url.includes('-lite-')))
     assert.deepEqual(errors, [])
@@ -146,7 +218,7 @@ async function visit(width, height, mobile) {
   const page = await browser.newPage({
     viewport: { width, height }, reducedMotion: 'reduce', isMobile: mobile, hasTouch: mobile,
   })
-  observe(page)
+  await observe(page)
   const at = x => page.waitForFunction(value => {
     const current = Number(document.body.dataset.position)
     return Math.abs(current - value) < .002 && document.getElementById('waiting').hidden
@@ -271,9 +343,9 @@ async function visit(width, height, mobile) {
     await page.locator('#book .enlarge').first().click()
     const image = page.locator('#book #original img')
     await image.waitFor()
-    assert.match(await image.getAttribute('src'), /maze\/1.jpg$/)
+    assert.equal(await image.getAttribute('src'), asset('maze-1', 'jpg'))
     await page.keyboard.press('ArrowRight')
-    assert.match(await image.getAttribute('src'), /maze\/2.jpg$/)
+    assert.equal(await image.getAttribute('src'), asset('maze-2', 'jpg'))
     await page.keyboard.press('Escape')
     await image.waitFor({ state: 'hidden' })
     await seek(60)
@@ -281,13 +353,14 @@ async function visit(width, height, mobile) {
     await contact.click({ trial: true })
     assert.equal(await contact.getAttribute('href'), 'mailto:3497049745@qq.com')
     const assets = await page.evaluate(() => performance.getEntriesByType('resource').map(r => r.name))
-    assert.ok(assets.some(name => /\/anchor-[\w-]+\.bin$/.test(name)))
-    assert.equal(assets.filter(name => /\/kilala-upper-[\w-]+\.bin$/.test(name)).length, 1)
-    assert.equal(assets.filter(name => /\/kilala-rest-[\w-]+\.bin$/.test(name)).length, 1)
-    assert.equal(assets.filter(name => /\/kirara-prop-[\w-]+\.bin$/.test(name)).length, 1)
-    assert.equal(assets.some(name => /\/(spine|bone-color|bone-mro)-/.test(name)), false)
+    assert.ok(assets.includes(asset('anchor', 'bin')))
+    for (const name of ['kilala-upper', 'kilala-rest', 'kirara-prop']) {
+      const url = asset(name, 'bin')
+      assert.equal(assets.filter(entry => entry === url).length, 1, name)
+    }
+    assert.equal(assets.some(name => /\/(?:kilalabest-)?(spine|bone-color|bone-mro)-/.test(name)), false)
     for (let i = 1; i <= 6; i++) {
-      assert.ok(assets.includes(origin + '/maze/' + i + '.jpg'))
+      assert.ok(assets.includes(asset('maze-' + i, 'jpg')))
     }
     for (const x of [45.3, 35.45, 32.8, 26.2, 24, 12, 6, 1.1, 0]) {
       await seek(x)
@@ -368,7 +441,7 @@ async function touchPlayback(page, seek, at) {
 
 async function autoplayVisit() {
   const page = await browser.newPage({ viewport: { width: 1024, height: 768 }, reducedMotion: 'no-preference' })
-  observe(page)
+  await observe(page)
   const at = x => page.waitForFunction(value => Number(document.body.dataset.position) === value, x, { timeout: 35000 })
   const past = x => page.waitForFunction(value => Number(document.body.dataset.position) > value, x)
   async function stop(x) {
@@ -489,7 +562,7 @@ async function autoplayVisit() {
 
 async function linkedVisit() {
   const page = await browser.newPage({ viewport: { width: 1024, height: 768 } })
-  observe(page)
+  await observe(page)
   try {
     const work = page.locator('#works #detail:not([inert]) #title')
     await page.goto(origin + '/#/work/bloom')
@@ -542,6 +615,7 @@ try {
   const options = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }
   browser = await chromium.launch(options)
   await preloadedVisit()
+  await fallbackVisit()
   await interruptedVisit()
   await coldVisit()
   await visit(1280, 800, false)
@@ -549,7 +623,7 @@ try {
   await linkedVisit()
   await autoplayVisit()
   const flat = await browser.newPage({ reducedMotion: 'reduce' })
-  observe(flat)
+  await observe(flat)
   await flat.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (name, ...args) {
@@ -563,7 +637,7 @@ try {
     await flat.waitForFunction(value => Math.abs(Number(document.body.dataset.position) - value) < .002, x)
     if (x === 51.75) {
       await flat.locator('#book .enlarge:visible').click()
-      await flat.locator('#book #original img[src$="content.jpg"]').waitFor()
+      await flat.locator('#book #original img[src="' + asset('content', 'jpg') + '"]').waitFor()
       await flat.keyboard.press('Escape')
     }
   }

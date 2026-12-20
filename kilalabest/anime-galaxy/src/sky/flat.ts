@@ -8,6 +8,7 @@ import nebulaUrl from '../assets/nebula.webp'
 export function flat(canvas: HTMLCanvasElement, view: View): SkyRenderer {
   const ctx = canvas.getContext('2d', { alpha: false })!
   const nebula = new Image()
+  nebula.crossOrigin = 'anonymous'
   nebula.src = nebulaUrl
   const random = randomSequence(5202)
   const grains = Array.from({ length: 3000 }, () => [random(), random(), random() ** 4 * 0.55])

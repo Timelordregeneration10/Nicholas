@@ -1,3 +1,4 @@
+import { retryMedia } from '../../story/cdn'
 import { selectTrack, toggleSound } from '../../story/sound'
 import { TITLE_AT } from './motion'
 import { compose } from './score'
@@ -10,6 +11,7 @@ import textUrl from './audio/text.mp3'
 
 function track(url: string, volume: number, loop = false) {
   const audio = new Audio()
+  retryMedia(audio)
   audio.preload = 'none'
   audio.src = url
   audio.volume = volume

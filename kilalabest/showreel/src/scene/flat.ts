@@ -35,6 +35,7 @@ export async function flatWorld(canvas: HTMLCanvasElement, bed: SandBed, entry: 
   const shoal = new Shoal()
   async function load(url: string) {
     const image = new Image()
+    image.crossOrigin = 'anonymous'
     image.src = url
     try {
       await image.decode()

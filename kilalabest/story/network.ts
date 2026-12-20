@@ -1,28 +1,40 @@
+import { cdnBase } from './cdn'
+
 type Connection = { saveData?: boolean, downlink?: number }
 type Transfer = Pick<PerformanceResourceTiming, 'startTime' | 'responseEnd' | 'transferSize' | 'encodedBodySize'>
 
-// Count overlapping requests together. A single slow texture may just have
-// shared a fast link with other downloads. Cached responses tell us nothing.
 const sampleBytes = 180_000
 const compactBelow = 200_000
 const compactKey = 'kilala.compact'
 
+// Select the source before filtering cached or opaque transfers. Even if
+// Timing-Allow-Origin is missing, the speed of the site's JS is unrelated.
+export function assetTransfers(entries: (Transfer & { name: string })[], origin: string) {
+  const cdn = entries.filter(entry => entry.name.startsWith(cdnBase))
+  if (cdn.length) {
+    return cdn
+  }
+  return entries.filter(entry => entry.name.startsWith(origin + '/'))
+}
+
+// Count overlapping requests together and exclude the idle gap between
+// HTML preloads and model downloads while the site scripts are in flight.
 export function slowLink(entries: Transfer[], connection?: Connection, previouslyCompact = false) {
   if (connection?.saveData) {
     return true
   }
   let bytes = 0
-  let start = Infinity
+  let duration = 0
   let end = 0
-  for (const entry of entries) {
+  for (const entry of [...entries].sort((a, b) => a.startTime - b.startTime)) {
     if (entry.transferSize > 0 && entry.encodedBodySize > 0) {
       bytes += entry.encodedBodySize
-      start = Math.min(start, entry.startTime)
+      duration += Math.max(0, entry.responseEnd - Math.max(end, entry.startTime))
       end = Math.max(end, entry.responseEnd)
     }
   }
-  if (bytes >= sampleBytes && end > start) {
-    return bytes * 1000 < compactBelow * (end - start)
+  if (bytes >= sampleBytes && duration > 0) {
+    return bytes * 1000 < compactBelow * duration
   }
   return previouslyCompact || (!!connection?.downlink && connection.downlink * 125_000 < compactBelow)
 }
@@ -34,13 +46,13 @@ let compact = false
 // cache, reuse this tab's lightweight set until a fresh sample is available.
 export function measureConnection() {
   const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
-  const local = entries.filter(entry => entry.name.startsWith(location.origin + '/'))
+  const assets = assetTransfers(entries, location.origin)
   try {
-    compact = slowLink(local, connection, sessionStorage.getItem(compactKey) === '1')
+    compact = slowLink(assets, connection, sessionStorage.getItem(compactKey) === '1')
     sessionStorage.setItem(compactKey, compact ? '1' : '0')
   } catch {
     // Storage can be disabled even when the page can use the HTTP cache.
-    compact = slowLink(local, connection)
+    compact = slowLink(assets, connection)
   }
 }
 

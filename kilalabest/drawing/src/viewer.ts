@@ -1,15 +1,23 @@
 import { Vector3, type Group, type PerspectiveCamera } from 'three'
+import { retryMedia } from '../../story/cdn'
 import { paintings } from './prints'
 import type { Shot } from './timeline'
+
+const originals = import.meta.glob<string>('../../public/{content,maze/*}.jpg', {
+  eager: true,
+  query: '?original',
+  import: 'default',
+})
 
 export function viewer(root: ShadowRoot) {
   const dialog = root.querySelector<HTMLDialogElement>('#original')!
   const art = dialog.querySelector('img')!
   const number = dialog.querySelector('output')!
+  retryMedia(art)
   let current = 0
   function display(index: number) {
     current = (index + paintings.length) % paintings.length
-    art.src = import.meta.env.BASE_URL + paintings[current]
+    art.src = originals['../../public/' + paintings[current]]
     art.alt = current ? '迷宫手绘 ' + current : '开篇手绘'
     art.classList.remove('zoom')
     number.textContent = (current + 1) + ' / ' + paintings.length

@@ -2,6 +2,7 @@ import {
   AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh,
   PlaneGeometry, Points, Scene, ShaderMaterial, Texture, Vector2, WebGLRenderer,
 } from 'three'
+import { decodeImage } from '../../../story/prewarm'
 import { DISK_WIDTH } from './math'
 import { createDust } from './dust'
 import type { View } from './view'
@@ -43,10 +44,9 @@ export function webgl(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   backdrop.frustumCulled = false
   scene.add(backdrop)
 
-  const source = new Image()
-  source.src = nebulaUrl
-  const image = new Texture(source)
-  const ready = source.decode().then(() => {
+  const image = new Texture()
+  const ready = decodeImage(nebulaUrl).then(source => {
+    image.image = source
     image.needsUpdate = true
   })
   image.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())

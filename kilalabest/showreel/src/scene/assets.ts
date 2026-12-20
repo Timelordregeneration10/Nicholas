@@ -1,6 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, ImageLoader, Mesh, MirroredRepeatWrapping, RepeatWrapping, Texture, TextureLoader,
 } from 'three'
+import { withLocal } from '../../../story/cdn'
 import { loadModel } from '../../../story/model'
 import { cardOpacity } from '../motion'
 import { works } from '../works'
@@ -25,20 +26,20 @@ async function geometry(url: string) {
   return mesh.geometry
 }
 
-async function flowers() {
-  const response = await fetch(cloud)
+async function flowers(url: string) {
+  const response = await fetch(url)
   if (!response.ok) {
     throw new Error('无法加载花朵点云')
   }
   const data = await response.arrayBuffer()
   const bytes = new Uint8Array(data)
-  const coords = new Int16Array(data)
   // Each point has three signed 16-bit coordinates followed by RGB and phase.
   const stride = 10
   const count = bytes.length / stride
-  if (!Number.isInteger(count)) {
+  if (!count || !Number.isInteger(count)) {
     throw new Error('花朵点云数据不完整')
   }
+  const coords = new Int16Array(data)
   const position = new Float32Array(count * 3)
   const tint = new Uint8Array(count * 4)
   for (let i = 0; i < count; i++) {
@@ -54,20 +55,25 @@ async function flowers() {
   return points
 }
 
+const loader = new TextureLoader()
+
+function loadTexture(url: string) {
+  return withLocal(url, source => loader.loadAsync(source))
+}
+
 export async function loadAssets(entry: number, report?: (fraction: number) => void) {
-  const loader = new TextureLoader()
   const images = new ImageLoader()
   const covers = works.map(() => new Texture())
   async function cover(index: number) {
     const texture = covers[index]
-    texture.image = await images.loadAsync(works[index].cover)
+    texture.image = await withLocal(works[index].cover, source => images.loadAsync(source))
     texture.needsUpdate = true
     return texture
   }
   const indices = works.map((_, i) => i)
   const visible = indices.filter(i => cardOpacity(Math.abs(i - entry)) > 0)
   const surfaces = [matcap, glass, grain, tuff, shore]
-  const models = [loadModel(mooring), geometry(jelly), flowers()] as const
+  const models = [loadModel(mooring), geometry(jelly), withLocal(cloud, flowers)] as const
   const total = models.length + visible.length + surfaces.length
   let completed = 0
   async function track<T>(request: Promise<T>) {
@@ -81,7 +87,7 @@ export async function loadAssets(entry: number, report?: (fraction: number) => v
     track(models[1]),
     track(models[2]),
     Promise.all(visible.map(index => track(cover(index)))),
-    Promise.all(surfaces.map(url => track(loader.loadAsync(url)))),
+    Promise.all(surfaces.map(url => track(loadTexture(url)))),
   ])
   const [metal, normal, grit, rock, skyline] = maps
   for (const texture of [grit, normal]) {
@@ -95,8 +101,7 @@ export async function loadAssets(entry: number, report?: (fraction: number) => v
 }
 
 export async function loadFloor() {
-  const loader = new TextureLoader()
-  const [sediment, relic] = await Promise.all([loader.loadAsync(sand), loader.loadAsync(calendar)])
+  const [sediment, relic] = await Promise.all([loadTexture(sand), loadTexture(calendar)])
   sediment.wrapS = sediment.wrapT = MirroredRepeatWrapping
   return { sediment, space, relic }
 }

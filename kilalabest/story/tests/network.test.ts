@@ -1,11 +1,49 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { thinCloud } from '../../tools/scene-assets'
-import { slowLink } from '../network'
+import { cdnBase } from '../cdn'
+import { assetTransfers, slowLink } from '../network'
 
 function transfer(startTime: number, responseEnd: number, encodedBodySize: number) {
   return { startTime, responseEnd, encodedBodySize, transferSize: encodedBodySize + 300 }
 }
+
+const origin = 'https://example.github.io'
+const slowScript = { name: origin + '/kilalabest/assets/index.js', ...transfer(0, 3000, 300_000) }
+const portrait = cdnBase + 'kilalabest-upper.bin'
+
+test('scene quality follows CDN transfers independently of the site scripts', () => {
+  const fastAsset = { name: portrait, ...transfer(3000, 3300, 300_000) }
+  const cdn = assetTransfers([slowScript, fastAsset], origin)
+  assert.equal(slowLink(cdn, { downlink: .8 }, true), false)
+  assert.equal(slowLink(cdn, { saveData: true }), true)
+  const fastScript = { name: slowScript.name, ...transfer(0, 300, 600_000) }
+  const slowAsset = { name: portrait, ...transfer(300, 3300, 300_000) }
+  const throttled = assetTransfers([fastScript, slowAsset], origin)
+  assert.equal(slowLink(throttled, { downlink: 10 }), true)
+})
+
+test('waiting for the site script between two CDN batches does not lower the quality', () => {
+  const preloaded = transfer(0, 500, 150_000)
+  const firstModel = transfer(10_000, 11_000, 250_000)
+  assert.equal(slowLink([firstModel, preloaded]), false)
+})
+
+test('cached and timing-restricted CDN resources use the tab or browser hint', () => {
+  const cached = { name: portrait, ...transfer(3000, 3001, 300_000), transferSize: 0 }
+  const opaque = { ...cached, encodedBodySize: 0, responseEnd: 6000 }
+  for (const entry of [cached, opaque]) {
+    const assets = assetTransfers([slowScript, entry], origin)
+    assert.equal(slowLink(assets, { downlink: 10 }), false)
+    assert.equal(slowLink(assets, { downlink: 10 }, true), true)
+    assert.equal(slowLink(assets, { downlink: .8 }), true)
+  }
+})
+
+test('local assets still determine quality without a CDN deployment', () => {
+  const unrelated = { name: 'https://cdn.jsdelivr.net/other.webp', ...transfer(0, 100, 900_000) }
+  assert.equal(slowLink(assetTransfers([slowScript, unrelated], origin)), true)
+})
 
 test('the intro measures shared bandwidth across simultaneous downloads', () => {
   const script = transfer(100, 1100, 150_000)

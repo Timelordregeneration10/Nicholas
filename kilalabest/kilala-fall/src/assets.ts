@@ -1,5 +1,6 @@
 import { MirroredRepeatWrapping, Texture } from 'three'
 import { loadActor } from '../../story/actor'
+import { decodeImage } from '../../story/prewarm'
 import { loadCrystal } from '../../story/props'
 import bottle from '../../story/art/flask.glb?url'
 import dawn from './art/dawn.webp?scene'
@@ -18,9 +19,7 @@ export type Paintings = Record<keyof typeof sky | keyof typeof approach, Texture
 
 async function fill(art: Paintings, sources: Partial<Record<keyof Paintings, string>>, loaded: () => void) {
   await Promise.all(Object.entries(sources).map(async ([name, url]) => {
-    const image = new Image()
-    image.src = url
-    await image.decode()
+    const image = await decodeImage(url)
     const texture = art[name as keyof Paintings]
     texture.image = image
     texture.needsUpdate = true

@@ -1,3 +1,4 @@
+import { retryMedia } from '../../story/cdn'
 import { toggleSound } from '../../story/sound'
 import { effect, suspendAudio } from './sound'
 import { element } from './ui'
@@ -21,6 +22,7 @@ function onClick(selector: string, handle: (button: HTMLElement) => void) {
 
 function gallery(dialog: HTMLDialogElement, study: (available: boolean) => void) {
   const image = element<HTMLImageElement>('#artbook img')
+  retryMedia(image)
   const caption = element('#artbook figcaption')
   const sheetView = element('#artbook figure')
   let index = 0
@@ -71,6 +73,7 @@ export function initControls(jump: (progress: number) => void, skip: () => void,
   replay: () => void, pause: (value: boolean) => void, study: (available: boolean) => void) {
   const directory = element<HTMLDialogElement>('#directory')
   const album = element<HTMLDialogElement>('#artbook')
+  retryMedia(element<HTMLImageElement>('.clubroom img'))
   const openBook = gallery(album, study)
 
   function sync() {

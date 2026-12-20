@@ -46,7 +46,7 @@ export function sceneAssets(): Plugin {
       base = config.base
     },
     async resolveId(source, importer) {
-      if (source.includes('/public/') && source.endsWith('.jpg?scene')) {
+      if (source.includes('/public/') && /\.jpg\?(scene|original)$/.test(source)) {
         const asset = await this.resolve(source, importer, { skipSelf: true })
         if (asset) {
           return '\0' + asset.id
@@ -54,15 +54,26 @@ export function sceneAssets(): Plugin {
       }
     },
     async load(id) {
-      if (!id.endsWith('?scene')) {
+      const originalOnly = id.endsWith('.jpg?original')
+      if (!originalOnly && !id.endsWith('?scene')) {
         return
       }
-      const file = id.replace(/^\0/, '').slice(0, -'?scene'.length)
-      const asset = file.match(/\/public\/((?:maze|stills)\/[^/]+)$/)
-      const original = asset
-        ? 'const full = ' + JSON.stringify(base + asset[1])
-        : 'import full from ' + JSON.stringify(file + '?url')
-      if (!production) {
+      const file = id.replace(/^\0/, '').split('?')[0]
+      const asset = file.match(/\/public\/((?:maze|stills)\/[^/]+|content\.jpg)$/)
+      const filename = asset ? asset[1].replace('/', '-') : basename(file)
+      let original = 'import full from ' + JSON.stringify(file + '?url')
+      if (asset) {
+        // A public scan can be both an illustrated page and a zoomable
+        // original. Rollup deduplicates the two imports by file content.
+        if (production) {
+          this.addWatchFile(file)
+          const ref = this.emitFile({ type: 'asset', name: filename, source: await readFile(file) })
+          original = 'const full = import.meta.ROLLUP_FILE_URL_' + ref
+        } else {
+          original = 'const full = ' + JSON.stringify(base + asset[1])
+        }
+      }
+      if (!production || originalOnly) {
         return original + '\nexport default full'
       }
       this.addWatchFile(file)
@@ -71,7 +82,7 @@ export function sceneAssets(): Plugin {
       const source = points ? thinCloud(await readFile(file)) : await thumbnail(file, sizes[name] ?? 832)
       const ref = this.emitFile({
         type: 'asset',
-        name: name + '-lite' + (points ? '.bin' : '.webp'),
+        name: basename(filename, extname(file)) + '-lite' + (points ? '.bin' : '.webp'),
         source,
       })
       return `${original}

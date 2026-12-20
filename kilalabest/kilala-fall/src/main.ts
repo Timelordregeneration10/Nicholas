@@ -1,3 +1,4 @@
+import { retryMedia } from '../../story/cdn'
 import { mount, seek, type Player } from '../../story/layer'
 import { task } from '../../story/prewarm'
 import { descent, stops } from '../../story/timeline'
@@ -56,6 +57,7 @@ export function start(): Player {
   `)
   const canvas = root.querySelector('canvas')!
   const preview = root.querySelector('img')!
+  retryMedia(preview)
   let card = document.getElementById('trailer')!.getBoundingClientRect()
   // During opening preloading the live card will be ready before it can
   // be seen. Reserve the still for visitors who can already scroll.
